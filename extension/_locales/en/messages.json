@@ -1,0 +1,4 @@
+{
+  "name": { "message": "HeadsUp: CS2 stats for FACEIT" },
+  "description": { "message": "Player stats, roles, map win and ban estimates right in the FACEIT CS2 match room. No API key, no server of our own." }
+}

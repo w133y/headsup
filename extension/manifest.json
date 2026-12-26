@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_name__",
+  "short_name": "HeadsUp",
+  "default_locale": "en",
+  "version": "0.6.0",
+  "description": "__MSG_description__",
+  "homepage_url": "https://headsup.w1z4rd.dev/",
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "permissions": ["storage"],
+  "host_permissions": ["https://www.faceit.com/*"],
+  "optional_host_permissions": [
+    "https://api-public.cs-prod.leetify.com/*",
+    "https://cswatch.gg/*"
+  ],
+  "action": { "default_title": "HeadsUp", "default_icon": { "16": "icons/16.png", "32": "icons/32.png" } },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "background": { "service_worker": "src/background.js", "scripts": ["src/background.js"] },
+  "content_scripts": [
+    {
+      "matches": ["https://www.faceit.com/*"],
+      "js": ["src/links.js", "src/core.js", "src/metrics.js", "src/settings.js", "src/api.js", "src/ui.js", "src/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "headsup-cs2@local",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": { "required": ["none"], "optional": ["websiteContent"] }
+    }
+  }
+}

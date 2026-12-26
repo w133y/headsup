@@ -1,0 +1,171 @@
+// Каталог показників і тексти інтерфейсу.
+(function (root) {
+  "use strict";
+
+  const int = (v) => String(Math.round(v));
+  const f2 = (v) => v.toFixed(2);
+  const f1 = (v) => v.toFixed(1);
+  const pct = (v) => Math.round(v * 100) + "%";
+  const pct100 = (v) => Math.round(v) + "%";
+  const signed = (v) => (v > 0 ? "+" : "") + Math.round(v);
+  // Значення Leetify показуємо без перерахунку, лише обрізаємо хвіст дробу.
+  const asIs = (v) => String(Math.round(v * 1000) / 1000);
+  // П'ять ступенів від слабкого до топового: червоний, оранжевий, білий, зелений, жовтий.
+  // Порівнюємо округлене значення (step), щоб однакові на вигляд числа мали однаковий колір.
+  const TONES = ["bad", "low", "", "good", "top"];
+  const grade = (step, ...limits) => (v) => TONES[limits.filter((x) => Math.round(v / step) >= Math.round(x / step)).length];
+
+  const swing = (v) => {
+    const x = Math.round(v * 1000) / 10;
+    return (x > 0 ? "+" : "") + (x || 0).toFixed(1) + "%"; // «|| 0» прибирає «-0.0%»
+  };
+
+  // c: { player, stats, pickedMap, leetify, cswatch } і поля core.view: { map, block, form, impact }.
+  // При наведенні на карту block, form та impact стосуються цієї карти.
+  const onMap = (c) => (c.map || c.pickedMap ? c.stats?.maps?.[c.map || c.pickedMap] : null);
+  const m = (id, group, uk, en, get, fmt, tone, hintUk, hintEn) =>
+    ({ id, group, label: { uk, en }, hint: { uk: hintUk || uk, en: hintEn || en }, get, fmt, tone });
+
+  // Пороги приблизні: білий це звичайний рівень, жовтий трапляється рідко.
+  const RATING = grade(0.01, 0.9, 0.97, 1.08, 1.2);
+  const SWING = grade(0.001, -0.015, -0.005, 0.005, 0.015);
+  const KD = grade(0.01, 0.85, 0.95, 1.1, 1.3);
+  const ADR = grade(1, 65, 73, 83, 95);
+  const HS = grade(1, 35, 42, 52, 60);
+  const WINS = grade(0.01, 0.4, 0.47, 0.54, 0.62);
+  const WINS_TOTAL = grade(0.01, 0.44, 0.48, 0.53, 0.57); // за весь час розкид менший
+
+  const METRICS = [
+    m("formRating", "form", "Рейтинг", "Rating", (c) => c.impact?.rating, f2, RATING, "FACEIT Rating (1.00 це середній)", "FACEIT Rating (1.00 is average)"),
+    m("swing", "form", "Swing", "Swing", (c) => c.impact?.swing, swing, SWING, "Round Swing (внесок у шанс виграти раунд)", "Round Swing (impact on round win chance)"),
+    m("formKd", "form", "K/D", "K/D", (c) => c.form?.kd, f2, KD),
+    m("formAdr", "form", "ADR", "ADR", (c) => c.form?.adr, int, ADR, "ADR, урон за раунд", "ADR, damage per round"),
+    m("formWinRate", "form", "Вінрейт", "Win rate", (c) => c.form?.winRate, pct, WINS),
+    m("formKr", "form", "K/R", "K/R", (c) => c.form?.kr, f2, grade(0.01, 0.6, 0.66, 0.75, 0.85), "K/R, кілів за раунд", "K/R, kills per round"),
+    m("formKills", "form", "Кіли", "Kills", (c) => c.form?.kills, f1, grade(0.1, 12.5, 14.5, 17, 20), "Кілів за матч", "Kills per match"),
+    m("formHs", "form", "HS", "HS", (c) => c.form?.hs, pct100, HS, "Частка кілів у голову", "Headshot kills"),
+    m("formElo", "form", "± ELO", "± ELO", (c) => c.form?.eloDelta, signed, grade(1, -75, -24, 25, 100), "Зміна ELO за ці матчі", "ELO change over these matches"),
+    m("streak", "form", "Серія", "Streak", (c) => c.form?.streak, signed, grade(1, -3, -1, 2, 4), "Перемог (+) чи поразок (-) поспіль", "Wins (+) or losses (-) in a row"),
+    m("formLast", "form", "Останні 5", "Last 5", (c) => c.form?.last, null, null, "Останні 5: результат і рейтинг", "Last 5: result and rating"),
+
+    m("swingT", "sides", "Swing T", "Swing T", (c) => c.impact?.swingT, swing, SWING, "Round Swing за T", "Round Swing on T side"),
+    m("swingCt", "sides", "CT", "CT", (c) => c.impact?.swingCt, swing, SWING, "Round Swing за CT", "Round Swing on CT side"),
+    m("ratingT", "sides", "Рейт. T", "Rating T", (c) => c.impact?.ratingT, f2, RATING, "FACEIT Rating за T", "FACEIT Rating on T side"),
+    m("ratingCt", "sides", "CT", "CT", (c) => c.impact?.ratingCt, f2, RATING, "FACEIT Rating за CT", "FACEIT Rating on CT side"),
+
+    m("entry", "duels", "Опени", "Opens", (c) => c.block?.entryRate, pct, null, "Раунди, де гравець брав першу дуель", "Rounds where the player took the opening duel"),
+    m("entryWin", "duels", "Виграні", "Won", (c) => c.block?.entrySuccess, pct, grade(0.01, 0.42, 0.46, 0.53, 0.58), "Виграні перші дуелі", "Opening duels won"),
+    m("clutch1", "duels", "1v1", "1v1", (c) => c.block?.clutch1v1, pct, null, "Виграні клатчі 1v1", "1v1 clutches won"),
+    m("clutch2", "duels", "1v2", "1v2", (c) => c.block?.clutch1v2, pct, null, "Виграні клатчі 1v2", "1v2 clutches won"),
+    m("sniper", "duels", "AWP", "AWP", (c) => c.block?.sniperRate, pct, null, "Частка кілів з AWP і Scout", "Share of kills with sniper rifles"),
+
+    m("flashes", "nades", "Флешки", "Flashes", (c) => c.block?.flashesPerRound, f2, null, "Флешок за раунд", "Flashes per round"),
+    m("flashWin", "nades", "Влучні", "Hit", (c) => c.block?.flashSuccess, pct, null, "Флешки, що засліпили ворога", "Flashes that blinded an enemy"),
+    m("flashed", "nades", "Засліплені", "Blinded", (c) => c.block?.flashedPerRound, f2, null, "Засліплених ворогів за раунд", "Enemies blinded per round"),
+    m("utility", "nades", "Урон", "Dmg", (c) => c.block?.utilityDamage, f1, null, "Урон гранатами за раунд", "Grenade damage per round"),
+    m("nadeDamage", "nades", "За гранату", "Per nade", (c) => c.block?.damagePerNade, int, null, "Урон на одну кинуту гранату", "Damage per grenade thrown"),
+    m("nadeWin", "nades", "Влучні HE", "HE hit", (c) => c.block?.nadeSuccess, pct, null, "Гранати, що завдали урону", "Grenades that dealt damage"),
+
+    m("elo", "general", "ELO", "ELO", (c) => c.player.elo, int),
+    m("level", "general", "Рівень", "Level", (c) => c.player.level, int),
+    m("matches", "general", "Матчі", "Matches", (c) => c.block?.matches ?? (c.map && c.stats ? 0 : null), int),
+    m("winRate", "general", "Вінрейт заг.", "Win rate total", (c) => c.block?.winRate, pct, WINS_TOTAL),
+    m("kd", "general", "K/D заг.", "K/D total", (c) => c.block?.kd, f2, KD),
+    m("adr", "general", "ADR заг.", "ADR total", (c) => c.block?.adr, int, ADR),
+    m("hs", "general", "HS заг.", "HS total", (c) => c.block?.hs, pct100, HS),
+
+    m("mapMatches", "map", "Матчі карта", "Matches map", (c) => onMap(c)?.matches ?? (c.pickedMap && c.stats ? 0 : null), int),
+    m("mapWinRate", "map", "Вінрейт карта", "Win rate map", (c) => onMap(c)?.winRate, pct, WINS),
+    m("mapKd", "map", "K/D карта", "K/D map", (c) => onMap(c)?.kd, f2, KD),
+    m("mapAdr", "map", "ADR карта", "ADR map", (c) => onMap(c)?.adr, int, ADR),
+
+    m("leetAim", "leetify", "Aim", "Aim", (c) => c.leetify?.aim, asIs),
+    m("leetPositioning", "leetify", "Pos", "Pos", (c) => c.leetify?.positioning, asIs, null, "Positioning", "Positioning"),
+    m("leetUtility", "leetify", "Utility", "Utility", (c) => c.leetify?.utility, asIs),
+    m("leetClutch", "leetify", "Clutch", "Clutch", (c) => c.leetify?.clutch, asIs),
+    m("leetOpening", "leetify", "Opening", "Opening", (c) => c.leetify?.opening, asIs),
+    m("leetCt", "leetify", "CT", "CT", (c) => c.leetify?.ct_leetify, asIs),
+    m("leetT", "leetify", "T", "T", (c) => c.leetify?.t_leetify, asIs),
+
+    m("trust", "cswatch", "Довіра", "Trust", (c) => c.cswatch?.score, int, grade(1, 25, 40, 75, 90)),
+    m("bans", "cswatch", "Бани", "Bans", (c) => c.cswatch?.bans, int, (v) => (v > 0 ? "bad" : "")),
+  ];
+
+  // Ці показники FACEIT дає лише за останні 30 матчів, окремим повільним запитом.
+  const IMPACT_METRICS = ["formRating", "swing", "swingT", "swingCt", "ratingT", "ratingCt"];
+
+  // Групи дрібніших чисел під головними, у типовому порядку.
+  const GROUPS = ["general", "map", "sides", "duels", "nades", "leetify", "cswatch"];
+
+  const PRESETS = {
+    minimum: ["formRating", "swing", "formKd", "formAdr", "formWinRate", "formLast"],
+    standard: [
+      "formRating", "swing", "formKd", "formAdr", "formWinRate", "formLast",
+      "entry", "entryWin", "clutch1", "sniper",
+      "flashes", "flashWin", "utility",
+    ],
+    // Без повторів: K/D, ADR та інші тут уже є за останні матчі.
+    all: METRICS.filter((x) => !["leetify", "cswatch", "map"].includes(x.group) && !["winRate", "kd", "adr", "hs"].includes(x.id)).map((x) => x.id),
+  };
+
+  // Зворотний бік плашки: усе, чого немає спереду. ELO і рівень FACEIT показує сам, карти зі статистикою йдуть таблицею.
+  const backOf = (front) =>
+    METRICS.filter((x) => !["leetify", "cswatch", "map"].includes(x.group) && !["formLast", "elo", "level"].includes(x.id) && !front.includes(x.id)).map((x) => x.id);
+
+  const TEXT = {
+    uk: {
+      general: "За весь час", form: "Останні матчі", map: "На зіграній карті", sides: "За T і CT", duels: "Дуелі та клатчі, за весь час", nades: "Гранати, за весь час",
+      leetify: "Leetify", cswatch: "Акаунт (CSWatch)",
+      roles: { sniper: "Снайпер", star: "Старплеєр", opener: "Опенер", support: "Сапорт", lurker: "Люркер", baiter: "Байтер", rifler: "Ріфлер" },
+      why: {
+        sniper: (b) => `${pct(b.sniperRate)} кілів зі снайперських гвинтівок`,
+        star: (b) => `K/D ${f2(b.kd)}, ADR ${int(b.adr)}`,
+        opener: (b) => `Перша дуель у ${pct(b.entryRate)} раундів`,
+        support: (b) => `За раунд ${f2(b.flashesPerRound)} флешки і ${f1(b.utilityDamage)} урону гранатами`,
+        lurker: (b) => `Припущення: перша дуель лише у ${pct(b.entryRate)} раундів, виграно ${pct(b.clutch1v1)} ситуацій 1v1`,
+        baiter: (b, r) => `Припущення: перша дуель лише у ${pct(b.entryRate)} раундів, K/D ${f2(r.kd)}, але swing ${swing(r.swing)}`,
+        rifler: () => "Без вираженої спеціалізації",
+      },
+      roleOnMap: "на цій карті", roleOverall: "загалом", noData: "Мало даних",
+      win: "Виграш", winLeft: "Виграш лівої команди", ban: "Бан суперника", banLeft: "Бан правої команди", picked: "Зіграють",
+      lowData: "Мало даних: у якійсь із команд менше трьох гравців мають 10+ матчів на цій карті",
+      approx: "Приблизна оцінка", banByStrength: "Без історії вето: оцінка за силою карт", vetoes: "Враховано вето капітана",
+      count: { one: "матч", few: "матчі", many: "матчів", other: "матчу" }, recent: "Останні", onMap: "за весь час", impactOnMap: "лише останні матчі на цій карті", only: "лише",
+      today: "Сьогодні", hours: "За 8 годин", notPlayed: "ще не грав", versusUsual: "до норми", lastResults: "Рейтинг в останніх матчах, новіші зліва", won: "П", lost: "Х",
+      todayHint: "Середній рейтинг за цей час порівняно з попередніми матчами цього гравця. Середина шкали означає «як завжди».",
+      loading: "Завантажую…", blocked: "FACEIT відмовив у доступі до статистики",
+      positions: "Позиції", positionsHint: "Відкрити FaceitScout: теплокарти позицій (безкоштовно розмиті)",
+      analyserHint: "Відкрити Faceit Analyser", more: "Докладніше", flip: "Перевернути: більше статистики", flipBack: "Перевернути назад", maps: "Карта", mapsWin: "Вінрейт", mapsCount: "Матчі", noMaps: "Матчів на картах ще немає", ad: "Реклама від HeadsUp", hideAd: "Сховати рекламу", error: "Не вдалося отримати дані FACEIT", login: "Увійди на FACEIT, щоб бачити статистику",
+    },
+    en: {
+      general: "All time", form: "Recent matches", map: "On the picked map", sides: "T and CT sides", duels: "Duels and clutches, all time", nades: "Grenades, all time",
+      leetify: "Leetify", cswatch: "Account (CSWatch)",
+      roles: { sniper: "Sniper", star: "Star player", opener: "Opener", support: "Support", lurker: "Lurker", baiter: "Baiter", rifler: "Rifler" },
+      why: {
+        sniper: (b) => `${pct(b.sniperRate)} of kills with sniper rifles`,
+        star: (b) => `K/D ${f2(b.kd)}, ADR ${int(b.adr)}`,
+        opener: (b) => `Takes the opening duel in ${pct(b.entryRate)} of rounds`,
+        support: (b) => `${f2(b.flashesPerRound)} flashes and ${f1(b.utilityDamage)} grenade damage per round`,
+        lurker: (b) => `A guess: opening duel in only ${pct(b.entryRate)} of rounds, ${pct(b.clutch1v1)} of 1v1s won`,
+        baiter: (b, r) => `A guess: opening duel in only ${pct(b.entryRate)} of rounds, K/D ${f2(r.kd)} but swing ${swing(r.swing)}`,
+        rifler: () => "No clear specialisation",
+      },
+      roleOnMap: "on this map", roleOverall: "overall", noData: "Not enough data",
+      win: "Win", winLeft: "Left team wins", ban: "Enemy ban", banLeft: "Right team bans", picked: "Played",
+      lowData: "Not enough data: fewer than three players on a team have 10+ matches on this map",
+      approx: "Rough estimate", banByStrength: "No veto history: estimated from map strength", vetoes: "Captain vetoes used",
+      count: { one: "match", other: "matches" }, recent: "Last", onMap: "all time", impactOnMap: "recent matches on this map only", only: "only",
+      today: "Today", hours: "Last 8 hours", notPlayed: "no matches yet", versusUsual: "vs usual", lastResults: "Rating in recent matches, newest first", won: "W", lost: "L",
+      todayHint: "Average rating over this period compared with this player's earlier matches. The middle of the scale means the usual level.",
+      loading: "Loading…", blocked: "FACEIT refused access to the stats",
+      positions: "Positions", positionsHint: "Open FaceitScout: position heatmaps (blurred on the free plan)",
+      analyserHint: "Open Faceit Analyser", more: "More stats", flip: "Flip: more stats", flipBack: "Flip back", maps: "Map", mapsWin: "Win", mapsCount: "Games", noMaps: "No matches on maps yet", ad: "Ad from HeadsUp", hideAd: "Hide this ad", error: "Could not load FACEIT data", login: "Log in to FACEIT to see stats",
+    },
+  };
+
+  root.FCS = Object.assign(root.FCS || {}, {
+    METRICS, IMPACT_METRICS, GROUPS, PRESETS, backOf, TEXT,
+    metricById: Object.fromEntries(METRICS.map((x) => [x.id, x])),
+    format: { pct, f2, int, grade, winTone: WINS, kdTone: KD },
+  });
+})(globalThis);

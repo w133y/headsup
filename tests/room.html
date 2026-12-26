@@ -1,0 +1,194 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Тестовий матч-рум</title>
+<style>
+  body { background: #0a0a0a; color: #eee; font: 14px Arial; margin: 0; }
+  .grid { display: flex; justify-content: space-between; width: 1000px; margin: 16px auto; }
+  .col { width: 320px; } .group { display: flex; flex-direction: column; gap: 16px; }
+  /* Розміри як на FACEIT: під карткою 12px порожньо, аватар на стільки ж звисає за її край */
+  .end { height: 82px; } .holder { position: relative; padding: 12px 0; }
+  .bg { background: rgb(18, 18, 18); border: 1px solid rgb(36, 36, 36); border-radius: 4px; box-sizing: border-box; height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px 0 74px; }
+  .av { position: absolute; left: 0; top: -1px; width: 60px; height: 84px; box-sizing: border-box; background: rgb(18, 18, 18); border: 1px solid rgb(36, 36, 36); border-radius: 8px; }
+  .pref { background: #1a1a1a; height: 48px; margin-bottom: 10px; padding: 14px; }
+</style>
+<div class="grid" id="app"></div>
+<pre id="out">не запущено</pre>
+<script src="/tests/chrome_stub.js"></script>
+<script>
+  const state = new URLSearchParams(location.search).get("state") || "veto";
+  const el = (cls, ...kids) => { const d = document.createElement("div"); d.className = cls; d.append(...kids); return d; };
+  const NICKS = ["alpha", "bravo-", "Charlie_7", "<b>delta</b>", "echo", "foxtrot", "golf", "hotel", "india", "juliett"];
+  const card = (n) => el("end", el("holder", el("bg", el("av"), el("names", el("nick", n)), el("elo", "2000"))));
+  const column = (name, nicks) => {
+    // Як на FACEIT: перші двоє грають разом і лежать в одному контейнері
+    const c = el("col", el("wrap", el("group", el("party", card(nicks[0]), card(nicks[1])), ...nicks.slice(2).map((n) => el("party", card(n))))));
+    c.setAttribute("name", name);
+    return c;
+  };
+  const pref = (t) => { const d = el("pref", el("txt", t)); d.dataset.testid = "matchPreference"; return d; };
+  const maps = state === "veto" ? ["Mirage", "Dust2", "Nuke", "Ancient", "Anubis", "Inferno", "Cache"] : ["Mirage"];
+  const mid = el("col", el("wrap", pref("Germany-1"), ...maps.map(pref)));
+  mid.setAttribute("name", "info");
+  const app = document.getElementById("app");
+  if (state === "broken") app.append(el("x", "нова верстка"));
+  else app.append(column("roster1", NICKS.slice(0, 5)), mid, column("roster2", NICKS.slice(5)));
+</script>
+<script src="/extension/src/links.js"></script>
+<script src="/extension/src/core.js"></script>
+<script src="/extension/src/metrics.js"></script>
+<script src="/extension/src/settings.js"></script>
+<script src="/extension/src/api.js"></script>
+<script src="/extension/src/ui.js"></script>
+<script>
+  // Вигаданий партнер і лічильник перемальовувань
+  const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  if (state !== "picked") FCS.PARTNER = { id: "test-1", name: "Brand", text: { uk: "знижка 10% на килимки", en: "10% off mousepads" }, url: "https://example.com/", from: day(-2), until: day(2) };
+  let walks = 0;
+  const walk = document.createTreeWalker.bind(document);
+  document.createTreeWalker = (...a) => (walks++, walk(...a));
+</script>
+<script src="/extension/src/content.js"></script>
+<script>
+  const lines = []; let failed = 0;
+  const check = (name, v, info = "") => { if (!v) failed++; lines.push((v ? "ok    " : "FAIL  ") + name + (v ? "" : " -> " + info)); };
+  const hosts = (k) => [...document.querySelectorAll(`.fcs-host[data-fcs^="${k}"]`)];
+  const text = (h) => { const c = h.shadowRoot.cloneNode ? [...h.shadowRoot.children].filter((x) => x.tagName !== "STYLE").map((x) => x.textContent).join(" ") : ""; return c.replace(/\s+/g, " ").trim(); };
+  let mutations = 0;
+  addEventListener("unhandledrejection", (e) => fetch("/report", { method: "POST", body: state + "\nFAILED: " + e.reason?.stack }));
+  setTimeout(async () => {
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    if (state === "broken") {
+      await wait(9000);
+      check("запасна панель з'явилася", hosts("panel").length === 1);
+      check("у панелі всі 10 гравців", hosts("panel")[0]?.shadowRoot.querySelectorAll(".strip").length === 10);
+    } else if (state === "refused") {
+      const strips = hosts("p:");
+      check("відмову FACEIT видно під кожним гравцем", strips.length === 10 && strips.every((h) => /відмовив|refused/.test(text(h))), strips[0] && text(strips[0]));
+      check("після відмови запити зупинилися", (await (await fetch("/hits")).json()).filter((x) => x.startsWith("/api/stat")).length <= 5);
+    } else {
+      // Рейтинги йдуть чергою через ліміт FACEIT: чекаємо на них, а не на годинник
+      const pending = () => hosts("p:").filter((h) => text(h).includes("…")).length;
+      while (pending() && performance.now() < 20000) await wait(200);
+      lines.push(`усе завантажено за ${(performance.now() / 1000).toFixed(1)} с, не дочекалися: ${pending()}`);
+      const strips = hosts("p:");
+      check("10 рядків під гравцями", strips.length === 10, strips.length);
+      check("рядок стоїть одразу після своєї картки", strips.every((h) => h.previousElementSibling.classList.contains("end") || h.previousElementSibling.classList.contains("party")), strips.map((h) => h.previousElementSibling.className).join());
+      check("кожен рядок біля свого гравця", strips.every((h, i) => h.previousElementSibling.textContent.includes(NICKS[i])));
+      check("нік із HTML лишився текстом", !strips.some((h) => h.shadowRoot.querySelector("b")));
+      const ml = hosts("m:");
+      check("рейтинг і swing завантажилися всім", strips.every((h) => /[+-]?\d+\.\d%/.test(text(h)) && !text(h).includes("…")), strips.map(text).find((x) => x.includes("…")));
+      check("шкала за сьогодні: 2 матчі", strips.every((h) => /2 (матчі|matches)/.test(text(h)) && h.shadowRoot.querySelector(".scale i")), text(strips[0]));
+      check("байтера видно лише там, де він є", /Байтер|Baiter/.test(text(strips[3])) && /swing -0\.5%/.test(strips[3].shadowRoot.querySelector('.badge[title*="swing"]')?.title), text(strips[3]));
+      check("висота ліній відповідає рейтингу матчу", strips.every((h) => { const p = h.shadowRoot.querySelector(".pips"); if (!p) return /\(500\)/.test(text(h)); const r = (p.title.match(/\d\.\d\d/g) || []).map(Number); return r.length === 5 && [...p.children].every((x, i) => Math.abs(x.offsetHeight - Math.min(28, r[i] * 14)) <= 1); }), strips[0].shadowRoot.querySelector(".pips")?.title);
+      const cardOf = (h) => h.previousElementSibling.querySelector(".bg") || h.previousElementSibling;
+      const seams = () => hosts("p:").map((h) => {
+        const card = cardOf(h), css = getComputedStyle(card), strip = getComputedStyle(h.shadowRoot.querySelector(".strip"));
+        const a = card.getBoundingClientRect(), b = h.getBoundingClientRect();
+        return Math.abs(b.top - a.bottom + 1) <= 0.6 && Math.abs(a.width - b.width) < 1 && css.borderBottomColor === "rgba(0, 0, 0, 0)" && strip.backgroundColor === css.backgroundColor && strip.borderLeftColor === css.borderLeftColor;
+      });
+      check("плашка і картка гравця це один блок", seams().every(Boolean), seams().join());
+      const av = strips[0].previousElementSibling.querySelector(".av"), avBox = av.getBoundingClientRect();
+      check("аватар лишився зверху", document.elementFromPoint(avBox.left + 30, avBox.bottom - 3) === av);
+      check("аватар не закриває вміст", strips[0].shadowRoot.querySelector(".head").getBoundingClientRect().top >= avBox.bottom, strips[0].shadowRoot.querySelector(".head").getBoundingClientRect().top + " < " + avBox.bottom);
+      check("у кожного є круглий значок ролі", strips.every((h) => { const b = [...h.shadowRoot.querySelectorAll(".badge")]; return /\(500\)/.test(text(h)) || (b.length && b.every((r) => r.querySelector("svg") && r.title)); }));
+      check("плашка не ширша за колонку і нічого не обрізано", strips.every((h) => [...h.shadowRoot.querySelectorAll(".foot, .head, .more > div")].every((x) => x.scrollWidth <= x.clientWidth)), strips.map((h) => [...h.shadowRoot.querySelectorAll(".foot, .head, .more > div")].map((x) => x.scrollWidth - x.clientWidth)).join(";"));
+      lines.push("висота плашки: " + Math.max(...strips.map((h) => h.offsetHeight)));
+      if (state === "veto") {
+        check("підписи на 7 картах", ml.length === 7, ml.length);
+        check("забанені карти без прогнозу", ["de_cache", "de_nuke"].every((m) => text(document.querySelector(`[data-fcs="m:${m}"]`)) === ""));
+        const played = ml.map((h) => Number(text(h).match(/(?:Зіграють|Played) (\d+)%/)?.[1] || 0));
+        check("шанси зіграти карту в сумі 100%", Math.abs(played.reduce((a, b) => a + b, 0) - 100) <= 3, played.join());
+        const ban = Object.fromEntries(ml.map((h) => [h.dataset.fcs, Number(text(h).match(/(?:Бан суперника|Enemy ban) (\d+)%/)?.[1] || 0)]));
+        check("Dust2 найімовірніший бан суперника", ban["m:de_dust2"] === Math.max(...Object.values(ban)), JSON.stringify(ban));
+        const before = strips.map((h) => text(h));
+        const height = strips[0].offsetHeight;
+        const card1 = document.querySelector('[data-fcs="m:de_ancient"]').previousElementSibling;
+        card1.dispatchEvent(new MouseEvent("mouseenter"));
+        check("наведення: плашки показують карту", strips.every((h) => text(h).includes("Ancient: ")), text(strips[0]));
+        await wait(250); // рамка змінює колір плавно
+        check("наведення: рамка навколо всього блока", seams().every(Boolean) && getComputedStyle(cardOf(strips[0])).borderTopColor === "rgb(255, 106, 31)", seams().join() + getComputedStyle(cardOf(strips[0])).borderTopColor);
+        check("наведення: числа змінилися", strips.every((h, i) => text(h) !== before[i]));
+        check("наведення: висота плашки та сама", strips[0].offsetHeight === height, height + " -> " + strips[0].offsetHeight);
+        document.querySelector('[data-fcs="m:de_mirage"]').previousElementSibling.dispatchEvent(new MouseEvent("mouseenter"));
+        check("наведення: видно, зі скількох матчів рейтинг", strips.every((h) => /(Рейтинг|Rating) \(10\)/.test(text(h))), text(strips[0]));
+        check("наведення: підписи не обрізані", strips.every((h) => [...h.shadowRoot.querySelectorAll(".label, .sub")].every((x) => x.scrollWidth <= x.clientWidth)));
+        card1.dispatchEvent(new MouseEvent("mouseleave"));
+        await wait(400);
+        check("після наведення рамка знову звичайна", seams().every(Boolean) && getComputedStyle(cardOf(strips[0])).borderTopColor === "rgb(36, 36, 36)");
+        check("після наведення повернулися попередні числа", strips.every((h, i) => text(h) === before[i]));
+      } else {
+        check("підпис на вибраній карті", ml.length === 1 && /%/.test(text(ml[0])), ml.length + " " + (ml[0] && text(ml[0])));
+      }
+      // Зворотний бік: клік перевертає лише одну плашку
+      const plate = (h) => h.shadowRoot.querySelector(".strip");
+      const fronts = strips.map((h) => text(h));
+      const clipped = (h) => [...h.shadowRoot.querySelectorAll(".head, .title, .sub, .label, .more > div, .maps > div, .maps span")].filter((x) => x.scrollWidth > x.clientWidth && x.clientWidth).map((x) => x.className + ":" + x.textContent.slice(0, 20));
+      plate(strips[1]).querySelector(".value").click();
+      await wait(600);
+      check("клік перевертає плашку", /(Докладніше|More stats)/.test(text(strips[1])) && strips.every((h, i) => i === 1 || text(h) === fronts[i]), text(strips[1]));
+      check("на звороті інші показники і таблиця карт", !/(Опени|Opens)/.test(text(strips[1])) && strips[1].shadowRoot.querySelectorAll(".maps .count").length >= 2, text(strips[1]));
+      check("зворот: нічого не обрізано", clipped(strips[1]).length === 0, clipped(strips[1]).join());
+      check("зворот: плашка і картка досі один блок", seams().every(Boolean) && document.elementFromPoint(avBox.left + 30, avBox.bottom - 3) === av, seams().join());
+      lines.push("висота звороту: " + strips[1].offsetHeight);
+      if (state === "veto") {
+        const card2 = document.querySelector('[data-fcs="m:de_mirage"]').previousElementSibling;
+        card2.dispatchEvent(new MouseEvent("mouseenter")); await wait(100);
+        check("зворот: наведення виділяє карту", /Mirage: /.test(text(strips[1])) && strips[1].shadowRoot.querySelector(".maps .here")?.textContent === "Mirage", text(strips[1]));
+        card2.dispatchEvent(new MouseEvent("mouseleave")); await wait(300);
+      }
+      const turner = strips[1].shadowRoot.querySelector(".turn");
+      turner.focus(); turner.click(); await wait(600);
+      check("кнопка повертає назад і тримає фокус", text(strips[1]) === fronts[1] && strips[1].shadowRoot.activeElement?.className === "turn", text(strips[1]));
+      const a = strips[1].shadowRoot.querySelector("a"); a.addEventListener("click", (e) => e.preventDefault()); a.click(); await wait(300);
+      check("клік по посиланню не перевертає", text(strips[1]) === fronts[1]);
+
+      // Рожева тема: фарбуються і плашка, і картка FACEIT, і аватар; назад усе повертається
+      const pink = FCS.ui.surface(FCS.settings.THEMES.pink.tint).surface, bg = (x) => getComputedStyle(x).backgroundColor;
+      await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, colors: FCS.settings.THEMES.pink } }); await wait(400);
+      check("тема фарбує весь блок", seams().every(Boolean) && [cardOf(strips[0]), av, plate(strips[0]), ...(state === "picked" ? [] : [plate({ shadowRoot: { querySelector: () => ml[2 % ml.length].shadowRoot.querySelector(".mapline") } })].filter(Boolean))].every((x) => bg(x) === pink), [cardOf(strips[0]), av, plate(strips[0])].map(bg).join() + " / " + pink);
+      check("рамка береться з теми", getComputedStyle(cardOf(strips[0])).borderTopColor === FCS.ui.surface(FCS.settings.THEMES.pink.tint).edge);
+      await chrome.storage.local.set({ settings: FCS.settings.DEFAULTS }); await wait(400);
+      check("типова тема повертає вигляд FACEIT", seams().every(Boolean) && [cardOf(strips[0]), av, plate(strips[0])].every((x) => bg(x) === "rgb(18, 18, 18)") && cardOf(strips[0]).style.backgroundColor === "", [cardOf(strips[0]), av, plate(strips[0])].map(bg).join());
+
+      const inCorner = (h) => { const a = h.getBoundingClientRect(), b = document.querySelector('[name="roster1"]').getBoundingClientRect(); return a.left >= 0 && a.right < b.left && a.bottom <= innerHeight && a.bottom > innerHeight - 40 && a.width >= 200; };
+      const ads = hosts("promo");
+      if (state === "picked") check("без партнера реклами немає", ads.length === 0, ads.length);
+      else {
+        check("реклама одна, у вільному куті або під картами, підписана", ads.length === 1 && (innerWidth > 1500 ? inCorner(ads[0]) : ads[0].previousElementSibling === ml.at(-1)) && /(Реклама від|Ad from) HeadsUp/.test(text(ads[0])), ads.length + " " + (ads[0] && text(ads[0])));
+        await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, promo: false } });
+        await wait(300);
+        check("рекламу можна вимкнути в налаштуваннях", hosts("promo").length === 0);
+        await chrome.storage.local.set({ settings: FCS.settings.DEFAULTS });
+        await wait(300);
+        hosts("promo")[0]?.shadowRoot.querySelector("button").click();
+        check("× ховає рекламу", hosts("promo").length === 0 && (await chrome.storage.local.get("hiddenPromo")).hiddenPromo === "test-1");
+      }
+      await wait(300);
+      const noise = document.body.appendChild(document.createElement("p"));
+      walks = 0;
+      for (let i = 0; i < 20; i++) { noise.replaceChildren(document.createElement("i")); await wait(30); }
+      check("зміни в інших місцях сторінки не змушують перемальовувати", walks === 0, walks);
+      noise.remove();
+      // Сайт перемалював колонку: рядки мають повернутися, без дублікатів
+      const col = document.querySelector('[name="roster1"]');
+      const fresh = column("roster1", NICKS.slice(0, 5));
+      col.replaceWith(fresh);
+      await wait(600);
+      check("після перемальовування рядки повернулися", hosts("p:").length === 10, hosts("p:").length);
+      check("після перемальовування знову один блок", seams().every(Boolean), seams().join());
+      new MutationObserver((m) => (mutations += m.length)).observe(document.body, { childList: true, subtree: true });
+      await wait(1500);
+      check("немає нескінченного перемальовування", mutations === 0, mutations);
+      await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, metrics: ["elo"], links: false, roles: false } });
+      await wait(400);
+      check("налаштування діють одразу", hosts("p:").every((h) => h.shadowRoot.querySelectorAll(".label").length === 1 && !h.shadowRoot.querySelector("a")));
+      if (location.search.includes("shot")) await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, language: "uk", sample: 30 } });
+      const hits = await (await fetch("/hits")).json();
+      check("без відмов через ліміт", !hits.includes("429"), hits.filter((x) => x === "429").length);
+      lines.push("запитів до FACEIT: " + hits.length);
+    }
+    lines.push(failed ? "FAILED: " + failed : "ALL PASSED");
+    document.getElementById("out").textContent = lines.join("\n");
+    fetch("/report", { method: "POST", body: state + "\n" + lines.join("\n") });
+  }, 8000);
+</script>

@@ -1,0 +1,320 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Тести розрахунків</title>
+<pre id="out">не запущено</pre>
+<script src="chrome_stub.js"></script>
+<script src="../extension/src/links.js"></script>
+<script src="../extension/src/core.js"></script>
+<script src="../extension/src/metrics.js"></script>
+<script src="../extension/src/settings.js"></script>
+<script src="../extension/src/api.js"></script>
+<script type="module">
+  const C = FCS.core;
+  const lines = [];
+  let failed = 0;
+  const test = (name, fn) => {
+    try {
+      fn();
+      lines.push("ok    " + name);
+    } catch (e) {
+      failed += 1;
+      lines.push("FAIL  " + name + " -> " + e.message);
+    }
+  };
+  const eq = (a, b) => {
+    if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " != " + JSON.stringify(b));
+  };
+  const near = (a, b, eps = 0.005) => {
+    if (typeof a !== "number" || Math.abs(a - b) > eps) throw new Error(a + " != " + b);
+  };
+  const ok = (v, msg) => {
+    if (!v) throw new Error(msg || "очікувалась правда");
+  };
+  const player = (overall, maps = {}) => ({
+    overall: { matches: 100, wins: overall * 100, winRate: overall },
+    maps: Object.fromEntries(Object.entries(maps).map(([m, [n, w]]) => [m, { matches: n, wins: w, winRate: w / n }])),
+  });
+  const team = (p) => [p, p, p, p, p];
+
+  test("num: порожнє значення не стає нулем", () => eq([C.num(null), C.num(""), C.num("x"), C.num("1.5")], [null, null, null, 1.5]));
+
+  test("parseStats: бере лише карти 5v5", () => {
+    const s = C.parseStats({
+      lifetime: { m1: "100", m2: "55", k5: "1.1", k17: "80.5" },
+      segments: [
+        { _id: { gameMode: "5v5", segmentId: "competitions" }, segments: { x: { m1: "1" } } },
+        { _id: { gameMode: "2v2", segmentId: "csgo_map" }, segments: { de_nuke: { m1: "5" } } },
+        { _id: { gameMode: "5v5", segmentId: "csgo_map" }, segments: { de_mirage: { m1: "10", m2: "7", k5: "1.3" } } },
+      ],
+    });
+    eq(Object.keys(s.maps), ["de_mirage"]);
+    near(s.maps.de_mirage.winRate, 0.7);
+    near(s.overall.winRate, 0.55);
+  });
+
+  test("parseStats: порожня відповідь не ламає", () => eq(C.parseStats(null), { overall: null, maps: {} }));
+
+  test("mapList: увесь пул і найчастіші карти до 8", () => {
+    const maps = Object.fromEntries([["mirage", 9], ["dust2", 8], ["nuke", 1], ["overpass", 5], ["cache", 7], ["vertigo", 3], ["cbble", 2], ["rio", 0], ["train", 6]].map(([id, matches]) => ["de_" + id, { matches }]));
+    const pool = ["Mirage", "Dust2", "Nuke", "Anubis"].map((name) => ({ id: "de_" + name.toLowerCase(), name }));
+    eq(C.mapList(maps, pool).map((m) => m.name), ["Mirage", "Dust2", "Cache", "Train", "Overpass", "Vertigo", "Nuke", "Anubis"]);
+    eq(C.mapList(maps, []).length, 8);
+    eq(C.mapList({ de_cbble: { matches: 1 } }).map((m) => m.name), ["Cobble"]);
+    eq(C.mapList(null, pool).length, 4);
+  });
+  test("parseRows: капітан, результат, порядок за датою", () => {
+    const rows = C.parseRows([
+      { gameMode: "5v5", matchId: "a", date: 1, teamId: "p", playerId: "p", i10: "1", i6: "20", i8: "10", i12: "20" },
+      { gameMode: "5v5", matchId: "b", date: 2, teamId: "z", playerId: "p", i10: "0" },
+      { gameMode: "2v2", matchId: "c", date: 3 },
+    ]);
+    eq(rows.map((r) => [r.matchId, r.win, r.captain]), [["b", false, false], ["a", true, true]]);
+  });
+
+  test("parseImpact: лише 5v5, новіші першими, порожня відповідь", () => {
+    const raw = { payload: { cs2: { matchRounds: [
+      { gameMode: "5v5", map: "de_nuke", endTime: "2026-01-01T10:00:00Z", roundsPlayed: 20, faceitRating: 1.2, faceitRoundSwingAvg: 0.03 },
+      { gameMode: "2v2", map: "x", endTime: "2026-01-03T10:00:00Z", faceitRating: 3 },
+      { gameMode: "5v5", map: "de_mirage", endTime: "2026-01-02T10:00:00Z", roundsPlayed: 30, faceitRating: 0.8, faceitRoundSwingAvg: -0.02 },
+    ] } } };
+    const rows = C.parseImpact(raw);
+    eq(rows.map((r) => [r.map, r.rating, r.swingT]), [["de_mirage", 0.8, null], ["de_nuke", 1.2, null]]);
+    const snakeRaw = { payload: { cs2: { match_rounds: [{ game_mode: "5v5", map: "de_nuke", end_time: "2026-01-01T10:00:00Z", rounds_played: 20, faceit_rating: 1.2, faceit_round_swing_avg: 0.03, faceit_round_swing_avg_ct: 0.01 }] } } };
+    eq(C.parseImpact(snakeRaw), [{ ...rows[1], swingCt: 0.01 }]);
+    eq(C.parseImpact(null), null);
+    eq(C.parseImpact({ payload: { cs2: { matchRounds: [] } } }), []);
+    const i = C.impact(rows, 30);
+    near(i.rating, 1.0);
+    near(i.swing, 0, 1e-9); // (0.03 * 20 - 0.02 * 30) / 50
+    eq([i.swingT, C.impact(rows, 1).rating, C.impact([], 30)], [null, 0.8, null]);
+  });
+
+  const HOUR = 3600e3;
+  const at = (h, m = 0) => new Date(2026, 5, 10, h, m).getTime();
+  const past = (now) => Array.from({ length: 10 }, (_, i) => ({ date: now - (30 + i * 24) * HOUR, rating: 1 }));
+  test("today: удень рахує від півночі", () => {
+    const now = at(20);
+    const t = C.today({ ratings: [{ date: at(1), rating: 1.2 }, { date: at(19), rating: 1.4 }, { date: at(0) - HOUR, rating: 1 }, ...past(now)] }, now);
+    eq([t.matches, t.sinceMidnight], [2, true]);
+    near(t.change, 0.3);
+  });
+  test("today: уночі бере останні 8 годин", () => {
+    const now = at(2);
+    const t = C.today({ ratings: [{ date: at(1), rating: 0.8 }, { date: now - 7 * HOUR, rating: 0.8 }, { date: now - 9 * HOUR, rating: 1 }, ...past(now)] }, now);
+    eq([t.matches, t.sinceMidnight], [2, false]);
+    near(t.change, -0.2);
+  });
+  test("today: не грав сьогодні або немає даних", () => {
+    eq(C.today({ ratings: past(at(20)) }, at(20)), { matches: 0, sinceMidnight: true, change: null });
+    eq(C.today({}, at(20)), null);
+  });
+  test("today: без рейтингу оцінює за кілами й уроном", () => {
+    const now = at(20);
+    const row = (date, kills) => ({ date, kills, rounds: 20, adr: 76 });
+    const t = C.today({ rows: [row(at(19), 21), ...Array.from({ length: 6 }, (_, i) => row(now - (30 + i) * HOUR, 14))] }, now);
+    near(t.change, 0.25);
+  });
+
+  test("view: на карті середні за весь час, а серія лише з матчів на ній", () => {
+    const row = (map, win, matchId) => ({ map, win, matchId, adr: 50, rounds: 20, kills: 10, deaths: 10, headshots: 5, eloDelta: 25 });
+    const entry = {
+      stats: { overall: { kd: 1 }, maps: { de_nuke: { matches: 40, kd: 1.5, adr: 90, winRate: 0.6, hs: 40, kr: 0.8, kills: 17 } } },
+      rows: [row("de_mirage", true, "a"), row("de_nuke", false, "b"), row("de_nuke", false, "c")],
+      ratings: [{ matchId: "b", map: "de_nuke", rating: 1.3, rounds: 20 }, { matchId: "a", map: "de_mirage", rating: 0.7, rounds: 20 }],
+    };
+    const v = C.view(entry, 30, "de_nuke");
+    eq([v.form.kd, v.form.adr, v.form.last, v.form.streak, v.impact.rating], [1.5, 90, [{ win: false, rating: 1.3 }, { win: false, rating: null }], -2, 1.3]);
+    eq(C.view(entry, 30, null).form.last[0], { win: true, rating: 0.7 });
+    eq(C.view({ ...entry, ratings: undefined }, 30, null).form.last[0], { win: true, rating: null });
+    const none = C.view(entry, 30, "de_train");
+    eq([none.block, none.form.kd, none.form.last, none.impact], [null, null, null, null]);
+    eq([C.view(entry, 30, null).form.matches, C.view(entry, 1, null).form.matches], [3, 1]);
+  });
+
+  test("form: серія, ADR за раундами, зміна ELO", () => {
+    const row = (win, adr, rounds, d) => ({ win, adr, rounds, kills: 10, deaths: 10, headshots: 5, k2: 0, k3: 0, k4: 0, k5: 0, eloDelta: d });
+    const f = C.form([row(true, 100, 10, 25), row(true, 50, 30, 25), row(false, 80, 20, -25)], 2);
+    eq([f.matches, f.streak, f.eloDelta, f.hs], [2, 2, 50, 50]);
+    near(f.adr, 62.5);
+  });
+
+  const plain = { matches: 50, kd: 1, adr: 75, sniperRate: 0.02, entryRate: 0.2, flashesPerRound: 0.2, utilityDamage: 3, clutch1v1: 0.36, clutch1v1Count: 60 };
+  test("rolesOf: кожна роль за своєю ознакою", () => {
+    const only = (x) => C.rolesOf({ ...plain, ...x });
+    eq(only({}), ["rifler"]);
+    eq(only({ sniperRate: 0.35 }), ["sniper"]);
+    eq(only({ kd: 1.3, adr: 90 }), ["star"]);
+    eq(only({ entryRate: 0.27 }), ["opener"]);
+    eq(only({ flashesPerRound: 0.5 }), ["support"]);
+    eq(only({ utilityDamage: 6 }), ["support"]);
+    eq(only({ entryRate: 0.14, clutch1v1: 0.45 }), ["lurker"]);
+  });
+  test("rolesOf: байтер це мало перших дуелей, K/D від 1 і від'ємний swing", () => {
+    const passive = { ...plain, entryRate: 0.14, clutch1v1: 0.45 };
+    const recent = { kd: 1.1, swing: -0.01, matches: 30 };
+    eq(C.rolesOf(passive, recent), ["baiter"]); // замість люркера, а не разом із ним
+    eq(C.rolesOf(passive, { ...recent, swing: 0.01 }), ["lurker"]);
+    eq(C.rolesOf(passive, { ...recent, kd: 0.9 }), ["lurker"]);
+    eq(C.rolesOf(passive, { ...recent, swing: null }), ["lurker"]);
+    eq(C.rolesOf(passive, { ...recent, matches: 4 }), ["lurker"]);
+    eq(C.rolesOf(plain, recent), ["rifler"]); // ходить у перші дуелі, отже не байтер
+    eq(C.rolesFor({ overall: passive, maps: {} }, "de_nuke", recent).roles, ["baiter"]);
+  });
+  test("rolesOf: люркер лише за 30+ ситуацій 1v1", () => eq(C.rolesOf({ ...plain, entryRate: 0.14, clutch1v1: 0.45, clutch1v1Count: 29 }), ["rifler"]));
+  test("rolesOf: не більше двох ролей, сильніша перша", () =>
+    eq(C.rolesOf({ ...plain, sniperRate: 0.4, entryRate: 0.27, flashesPerRound: 0.46 }), ["sniper", "opener"]));
+  test("rolesOf: порожні поля не ламають", () =>
+    eq(C.rolesOf(C.parseBlock({ m1: "50" })), ["rifler"]));
+  test("rolesOf: мало матчів означає null", () => eq(C.rolesOf({ matches: 9 }), null));
+  test("rolesFor: на карті мало матчів, беремо загальну роль", () => {
+    const r = C.rolesFor({ overall: { ...plain, sniperRate: 0.3 }, maps: { de_nuke: { matches: 2 } } }, "de_nuke");
+    eq([r.onMap, r.roles], [false, ["sniper"]]);
+  });
+
+  test("smoothedWinRate: 2 перемоги з 2 не дають 100%", () => near(C.smoothedWinRate(player(0.5, { m: [2, 2] }), "m"), 12 / 22));
+  test("smoothedWinRate: немає карти, беремо загальний", () => near(C.smoothedWinRate(player(0.6), "m"), 0.6));
+
+  test("winChance: рівні команди лишають базу", () => near(C.winChance(0.54, team(player(0.5)), team(player(0.5)), "m"), 0.54));
+  test("winChance: загальна сила не рахується двічі", () => near(C.winChance(0.7, team(player(0.6)), team(player(0.5)), "m"), 0.7));
+  test("winChance: сильніша на карті команда отримує більше", () => {
+    const p = C.winChance(0.5, team(player(0.5, { m: [100, 65] })), team(player(0.5, { m: [100, 40] })), "m");
+    ok(p > 0.55 && p < 0.75, String(p));
+  });
+  test("winChance: дзеркальний розрахунок дає в сумі 100%", () => {
+    const a = team(player(0.5, { m: [50, 33] }));
+    const b = team(player(0.52, { m: [40, 16] }));
+    near(C.winChance(0.6, a, b, "m") + C.winChance(0.4, b, a, "m"), 1);
+  });
+  test("eloChance: +400 ELO це близько 91%", () => near(C.eloChance(2400, 2000), 0.909));
+  test("lowData: треба троє з 10+ матчами в кожній команді", () => {
+    const good = player(0.5, { m: [10, 5] });
+    const bad = player(0.5, { m: [9, 5] });
+    eq(C.lowData([good, good, good, bad, bad], team(good), "m"), false);
+    eq(C.lowData([good, good, bad, bad, bad], team(good), "m"), true);
+  });
+
+  const step = (map, by, status = "drop", random = false) => ({ map, by, status, random });
+  const flat = () => 0;
+  test("banRates: улюблений бан має найвищу частоту", () => {
+    const h = Array(6).fill({ faction: "faction1", steps: [step("a", "faction1"), step("b", "faction2"), step("c", "faction1", "pick")] });
+    const { rates, vetoes } = C.banRates(h, ["a", "b", "c"], flat);
+    eq(vetoes, 6);
+    ok(rates.a > 0.6 && rates.b < 0.15 && rates.c < 0.15, JSON.stringify(rates));
+  });
+  test("banRates: бани через тайм-аут не враховуються", () => {
+    const h = [{ faction: "faction1", steps: [step("a", "faction1", "drop", true), step("b", "faction1", "pick")] }];
+    const r = C.banRates(h, ["a", "b"], flat);
+    eq(r.vetoes, 0);
+    near(r.rates.a, r.rates.b);
+  });
+  test("banRates: без історії слабка карта банується частіше", () => {
+    const { rates } = C.banRates([], ["weak", "strong"], (m) => (m === "weak" ? -0.5 : 0.5));
+    ok(rates.weak > rates.strong);
+  });
+
+  test("vetoOutcome: ймовірності сходяться", () => {
+    const pool = ["a", "b", "c", "d", "e", "f", "g"];
+    const r = Object.fromEntries(pool.map((m, i) => [m, 0.1 + i * 0.1]));
+    const o = C.vetoOutcome(pool, "faction1", { faction1: r, faction2: r });
+    near(pool.reduce((a, m) => a + o.played[m], 0), 1, 1e-9);
+    near(pool.reduce((a, m) => a + o.faction1[m], 0), 3, 1e-9);
+    near(pool.reduce((a, m) => a + o.faction2[m], 0), 3, 1e-9);
+    pool.forEach((m) => near(o.played[m] + o.faction1[m] + o.faction2[m], 1, 1e-9));
+    ok(o.played.a > o.played.g);
+  });
+  test("vetoOutcome: дві карти, один бан", () => {
+    const o = C.vetoOutcome(["a", "b"], "faction1", { faction1: { a: 0.75, b: 0.25 }, faction2: { a: 1, b: 1 } });
+    near(o.faction1.a, 0.75);
+    near(o.played.b, 0.75);
+    eq(o.faction2, { a: 0, b: 0 });
+  });
+  test("vetoOutcome: одна карта грається, порожній пул дає null", () => {
+    eq(C.vetoOutcome(["a"], "faction1", {}).played, { a: 1 });
+    eq(C.vetoOutcome([], "faction1", {}), null);
+  });
+
+  test("brier: рахує лише завершені матчі", () => {
+    const b = C.brier([{ base: 0.5, final: 0.8, win: true }, { base: 0.5, final: 0.1 }]);
+    eq(b.count, 1);
+    near(b.base, 0.25);
+    near(b.final, 0.04);
+  });
+
+  test("кольори: п'ять ступенів, межа належить кращому", () => {
+    const kd = FCS.metricById.formKd.tone;
+    eq([0.84, 0.85, 0.94, 0.95, 1.09, 1.1, 1.29, 1.3].map(kd), ["bad", "low", "low", "", "", "good", "good", "top"]);
+    eq(kd(1.0951), kd(1.1)); // обидва видно як 1.10
+    eq([-0.02, -0.01, 0, 0.01, 0.02].map(FCS.metricById.swing.tone), ["bad", "low", "", "good", "top"]);
+    eq([-4, -2, -1, 1, 2, 4].map(FCS.metricById.streak.tone), ["bad", "low", "", "", "good", "top"]);
+  });
+  test("кольори: є в усіх головних чисел", () =>
+    eq(FCS.METRICS.filter((m) => m.group === "form" && m.id !== "formLast" && !m.tone).map((m) => m.id), []));
+
+  const S = FCS.settings;
+  test("settings: експорт та імпорт повертають те саме", () => {
+    const mine = S.clean({ metrics: ["formAdr", "formRating", "utility"], groups: ["nades", "duels"], sample: 20, today: false });
+    eq(S.unpack(S.pack(mine)), mine);
+    eq(mine.groups.slice(0, 2), ["nades", "duels"]);
+    eq([...mine.groups].sort(), [...FCS.GROUPS].sort());
+  });
+  test("settings: чужий або зіпсований файл дає null", () =>
+    eq(["", "{", "[]", "null", '{"settings":{}}', '{"format":"faceit-stats-settings"}'].map(S.unpack), Array(6).fill(null)));
+  test("settings: сміття у файлі замінюється типовим", () => {
+    const s = S.unpack('{"format":"faceit-stats-settings","settings":{"metrics":["formKd","<img>","formKd",5],"groups":"x","sample":7,"roles":"yes","evil":1}}');
+    eq([s.metrics, s.groups, s.sample, s.roles, s.evil ?? null], [["formKd"], FCS.GROUPS, 30, true, null]);
+  });
+  test("settings: показники вимкненого джерела прибираються", () => {
+    eq(S.clean({ metrics: ["formKd", "trust"] }).metrics, ["formKd"]);
+    eq(S.clean({ metrics: ["formKd", "trust"], cswatch: true }).metrics, ["formKd", "trust"]);
+  });
+  test("settings: показник стоїть лише на одному боці плашки", () => {
+    const s = S.clean({ metrics: ["formKd", "swingT"], back: ["swingT", "formHs", "formLast", "nope"] });
+    eq([s.metrics, s.back], [["formKd", "swingT"], ["formHs"]]);
+    for (const front of Object.values(FCS.PRESETS)) ok(!FCS.backOf(front).some((id) => front.includes(id)));
+    eq(S.clean({ metrics: ["formKd"] }).back, S.DEFAULTS.back); // налаштування з попередньої версії
+  });
+  test("settings: кольори лише у вигляді #rrggbb", () => {
+    const c = S.clean({ colors: { bad: "red", low: "#ABCDEF", top: "url(//x)", tint: "", accent: "#ff4fa3;}", evil: "#000000" } }).colors;
+    eq(c, { ...S.COLORS, low: "#abcdef" });
+    eq([S.clean({ colors: null }).colors, S.clean({ colors: { tint: "#ff4fa3" } }).colors.tint], [S.COLORS, "#ff4fa3"]);
+    for (const [name, colors] of Object.entries(S.THEMES)) eq([name, S.clean({ colors }).colors], [name, colors]);
+  });
+  test("реклама: лише повна, безпечна, у свої дні й не схована", () => {
+    const ad = { id: "a", name: "A", text: { uk: "x", en: "y" }, url: "https://example.com/", from: "2027-01-10", until: "2027-02-10" };
+    const on = (day, extra, hidden) => Boolean(FCS.activePartner(hidden, new Date(day + "T12:00:00"), { ...ad, ...extra }));
+    eq([on("2027-01-10"), on("2027-02-10"), on("2027-01-09"), on("2027-02-11")], [true, true, false, false]);
+    eq([on("2027-01-20", {}, "a"), on("2027-01-20", { url: "javascript:alert(1)" }), on("2027-01-20", { until: "колись" }), on("2027-01-20", { text: { uk: "x" } })], [false, false, false, false]);
+    eq(FCS.activePartner(null, new Date(), null), null);
+  });
+
+  // Обрив з'єднання: два рази не вийшло, третій вдався; постійний обрив дає помилку
+  let tries = 0;
+  globalThis.fetch = async () => { if (++tries < 3) throw new TypeError("Failed to fetch"); return { ok: true, headers: new Headers(), json: async () => ({ payload: { id: "me" } }) }; };
+  const me = await FCS.api.me();
+  test("запит: після обриву пробує ще двічі", () => eq([me, tries], ["me", 3]));
+  tries = -9;
+  const lost = await FCS.api.rows("x", 30).catch((e) => e.name);
+  test("запит: постійний обрив дає помилку, а не вічне очікування", () => eq([lost, tries], ["TypeError", -6]));
+
+  // Минулі вето: 12 матчів капітана, кожен четвертий без вето
+  const calls = []; let now = 0, peak = 0;
+  globalThis.fetch = async (url) => {
+    calls.push(url); peak = Math.max(peak, ++now);
+    await new Promise((r) => setTimeout(r, 20)); now--;
+    const n = Number(url.match(/m(\d+)/)[1]);
+    const steps = n % 4 === 3 ? 1 : 3;
+    return { ok: true, headers: new Headers(), json: async () => (url.includes("/history")
+      ? { payload: { tickets: [{ entity_type: "map", entities: Array.from({ length: steps }, (_, i) => ({ guid: "map" + n, status: "drop", selected_by: "faction1", round: i })) }] } }
+      : { payload: { id: "m" + n, teams: { faction1: { leader: "cap", id: "cap", roster: [] }, faction2: { roster: [] } } } }) };
+  };
+  const rows = Array.from({ length: 12 }, (_, i) => ({ captain: true, matchId: "m" + i }));
+  const vetoes = await FCS.api.captainVetoes("cap", rows, "інший", 8);
+  test("captainVetoes: 8 останніх вето, новіші першими", () => eq(vetoes.map((v) => v.steps[0].map), [0, 1, 2, 4, 5, 6, 8, 9].map((n) => "map" + n)));
+  test("captainVetoes: жодного зайвого запиту, до 4 одночасно", () => eq([calls.length, new Set(calls).size, peak], [18, 18, 4]));
+  calls.length = 0;
+  await FCS.api.captainVetoes("cap", rows, "інший", 8);
+  test("captainVetoes: удруге все береться зі сховища", () => eq(calls.length, 0));
+
+  lines.push("", failed ? "FAILED: " + failed : "ALL PASSED: " + (lines.length));
+  document.getElementById("out").textContent = lines.join("\n");
+</script>

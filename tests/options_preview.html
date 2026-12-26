@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8" /><title>Сторінка налаштувань поза розширенням</title>
+<script>
+  // Відкривати через tests/mock_server.py: підставляє chrome.* і завантажує справжню сторінку налаштувань
+  fetch("/extension/options.html").then((r) => r.text()).then((t) => {
+    document.open();
+    document.write(t.replace("<head>", '<head><base href="/extension/"><script src="/tests/chrome_stub.js"><\/script>').replace("</body>", location.search.includes("test") ? '<script src="/tests/options_test.js"><\/script></body>' : "</body>"));
+    document.close();
+  });
+</script>

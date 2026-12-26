@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeadsUp: CS2 stats in the FACEIT match room</title>
+<meta name="description" content="Free browser extension for FACEIT CS2. Shows every player's form, role and map record in the match room, with win and ban estimates for each map.">
+<link rel="canonical" href="https://headsup.w1z4rd.dev/">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta property="og:title" content="HeadsUp: CS2 stats in the FACEIT match room">
+<meta property="og:description" content="Every player's form, role and map record, with win and ban estimates for each map.">
+<meta property="og:image" content="https://headsup.w1z4rd.dev/og.png">
+<meta property="og:url" content="https://headsup.w1z4rd.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Onest:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main" data-t="skip">Skip to content</a>
+<header class="bar wrap">
+  <a class="logo" href="./"><img src="icon.svg" alt="" width="36" height="36">HeadsUp</a>
+  <nav>
+    <a href="#demo" data-t="navDemo">Demo</a>
+    <a href="#install" data-t="navInstall">Install</a>
+    <a href="https://github.com/w133y/headsup">GitHub</a>
+  </nav>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    <button type="button" data-lang="uk" lang="uk" aria-label="Українська">УКР</button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap">
+    <h1 data-t="title">Know the lobby before the veto starts</h1>
+    <p class="lead" data-t="lead">HeadsUp is a free browser extension for FACEIT CS2. It adds each player's form, role and map record to the match room, and estimates which maps will get banned and which ones you can win.</p>
+    <div class="buttons">
+      <a class="button main" href="#install"><span data-t="chrome">Get it for Chrome</span> <small data-t="soon">coming soon</small></a>
+      <a class="button" href="#install"><span data-t="firefox">Get it for Firefox</span> <small data-t="soon">coming soon</small></a>
+      <a class="button plain" href="https://github.com/w133y/headsup" data-t="source">Source on GitHub</a>
+    </div>
+  </section>
+
+  <div class="fringe" aria-hidden="true">
+    <svg viewBox="0 0 1440 340" preserveAspectRatio="xMinYMin slice">
+      <g id="eye"><ellipse cx="338" cy="196" rx="98" ry="68" transform="rotate(-12 338 196)" fill="#ffc80f"/></g>
+      <path fill="#fff" d="M0 0H1440V210C1420 150 1395 100 1352 62 1368 130 1358 200 1322 268 1300 190 1262 120 1200 70 1222 150 1212 222 1170 296 1146 205 1098 125 1020 66 1048 150 1036 232 990 312 962 214 905 128 820 64 852 152 842 240 794 322 764 218 706 130 616 62 650 156 642 246 590 330 566 240 530 160 478 104 430 52 330 40 262 66 190 96 176 150 186 205 194 250 176 290 120 326 92 280 88 230 100 180 70 210 40 225 0 232Z"/>
+    </svg>
+  </div>
+
+  <section id="demo" class="dark">
+    <div class="wrap">
+      <h2 data-t="demoTitle">Try the panel</h2>
+      <p class="lead" data-t="demoLead">This is the extension's own code running on made-up players. Point at a map to see how everyone does on it. Click a player's panel to flip it.</p>
+      <div id="room" class="room"><noscript>The demo needs JavaScript.</noscript></div>
+    </div>
+  </section>
+
+  <section class="wrap features">
+    <h2 data-t="whyTitle">What it adds to the room</h2>
+    <dl>
+      <div><dt data-t="f1">Stats for all ten players</dt><dd data-t="f1d">Recent K/D, ADR and win rate, plus FACEIT's own rating and Round Swing. You choose which numbers show and in what order. The rest can go on the back of the panel.</dd></div>
+      <div><dt data-t="f2">Roles with a reason</dt><dd data-t="f2d">Sniper, Opener, Support, Lurker, Baiter, Star player or Rifler. Hover the badge to see why, for example “41% of kills with sniper rifles”.</dd></div>
+      <div><dt data-t="f3">Ban and win odds for each map</dt><dd data-t="f3d">Ban odds come from the captains' past vetoes. Win odds start from FACEIT's own prediction and shift with how both teams do on that map.</dd></div>
+      <div><dt data-t="f4">Today's form</dt><dd data-t="f4d">A bar at the bottom compares a player's rating today with their usual level. If your sniper is 24% below normal tonight, you'll see it before the map is picked.</dd></div>
+      <div><dt data-t="f5">No API key and no sign-up</dt><dd data-t="f5d">Your browser asks FACEIT directly while you are logged in there. We don't run a server for the stats, and the extension has no analytics.</dd></div>
+      <div><dt data-t="f6">Predictions you can check</dt><dd data-t="f6d">When a match ends with the room open, HeadsUp compares its estimate with the result. Settings show its error next to FACEIT's.</dd></div>
+    </dl>
+  </section>
+
+  <section class="wrap notes">
+    <h2 data-t="notesTitle">Before you install</h2>
+    <ul>
+      <li><span data-t="n1">FACEIT's terms (34.2 and 36.1) forbid automated data collection. HeadsUp only requests data for the room you open, but that may still count as a violation, and FACEIT may restrict your account.</span> <a href="https://www.faceit.com/en/terms" data-t="n1b">Read the terms</a></li>
+      <li data-t="n2">FACEIT limits how fast ratings can be requested, so all ten can take up to half a minute. Other stats appear sooner.</li>
+      <li data-t="n3">Win odds, ban odds and roles are estimates. Lurker and Baiter are guesses, because FACEIT doesn't publish positions or trades.</li>
+      <li data-t="n4">Leetify and CSWatch are off by default. If you turn them on, they receive the SteamIDs of players in the room.</li>
+    </ul>
+  </section>
+
+  <section id="install" class="yellow">
+    <div class="wrap">
+      <h2 data-t="installTitle">Install</h2>
+      <div class="buttons">
+        <a class="button main" href="#manual">Chrome Web Store <small data-t="soon">coming soon</small></a>
+        <a class="button" href="#manual">Firefox Add-ons <small data-t="soon">coming soon</small></a>
+      </div>
+      <div id="manual" class="manual">
+        <div>
+          <h3 data-t="manualChrome">Chrome, Edge or Opera, by hand</h3>
+          <ol>
+            <li><a href="https://github.com/w133y/headsup/archive/refs/heads/main.zip" data-t="m1">Download the ZIP from GitHub</a> <span data-t="m1b">and unpack it.</span></li>
+            <li><span data-t="m2">Open</span> <code>chrome://extensions</code> <span data-t="m2b">and turn on Developer mode.</span></li>
+            <li><span data-t="m3">Click “Load unpacked” and choose the</span> <code>extension</code><span data-t="m3b"> folder.</span></li>
+          </ol>
+        </div>
+        <div>
+          <h3 data-t="manualFirefox">Firefox 128 or newer, until restart</h3>
+          <ol>
+            <li><span data-t="m4">Unpack the same ZIP and open</span> <code>about:debugging#/runtime/this-firefox</code>.</li>
+            <li><span data-t="m5">Click “Load Temporary Add-on” and choose</span> <code>extension/manifest.json</code>.</li>
+            <li data-t="m6">On the extension's page, allow access to www.faceit.com.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="dark">
+  <div class="wrap">
+    <p data-t="legal">HeadsUp is not affiliated with FACEIT.</p>
+    <p><a href="https://github.com/w133y/headsup">GitHub</a> <a href="privacy.html" data-t="privacy">Privacy</a> <a href="https://github.com/w133y/headsup/issues" data-t="bugs">Report a bug</a></p>
+  </div>
+</footer>
+
+<script src="ext/core.js"></script>
+<script src="ext/metrics.js"></script>
+<script src="ext/settings.js"></script>
+<script src="ext/ui.js"></script>
+<script src="lang.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
