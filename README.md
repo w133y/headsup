@@ -63,3 +63,7 @@ Tests run in a browser:
 - `tests/tests.html` checks the calculations;
 - `python tests/mock_server.py`, then `http://localhost:8765/en/cs2/room/1-11111111-1111-1111-1111-111111111111?state=veto` opens a fake match room that tests itself. Other states: `picked`, `finished`, `broken`, `refused`;
 - `http://localhost:8765/tests/options_preview.html?test` checks the settings page.
+
+## License
+
+[GPL-3.0](LICENSE). You may use, change and share the code. If you distribute a changed version, its source must be available under the same license.
