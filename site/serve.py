@@ -37,4 +37,5 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8091
+    http.server.ThreadingHTTPServer.request_queue_size = 128  # the default of 5 refuses connections in a burst
     http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
