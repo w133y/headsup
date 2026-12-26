@@ -38,7 +38,7 @@ nav a:hover { text-decoration: underline; }
 /* Чубок: біле волосся звисає над темною частиною, з-під нього дивиться око */
 .fringe { background: var(--ink); overflow: hidden; margin-top: -1px; }
 .fringe svg { display: block; width: max(100%, 1000px); height: auto; }
-#eye { transition: translate .15s ease-out; transform-origin: 338px 200px; animation: blink 6s infinite; }
+#eye { transition: translate .15s ease-out; transform-origin: 338px 188px; animation: blink 6s infinite; }
 @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97.5% { transform: scaleY(.06); } }
 
 .dark { background: var(--ink); color: #fff; }
