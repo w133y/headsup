@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://headsup.w1z4rd.dev/sitemap.xml
