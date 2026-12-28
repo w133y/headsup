@@ -251,6 +251,8 @@
     eq(FCS.METRICS.filter((m) => m.group === "form" && m.id !== "formLast" && !m.tone).map((m) => m.id), []));
 
   const S = FCS.settings;
+  test("пояснення: коротке, двома мовами, у кожного показника", () =>
+    eq(FCS.METRICS.filter((x) => ["uk", "en"].some((l) => !(x.about?.[l]?.length > 15 && x.about[l].length < 130))).map((x) => x.id), []));
   test("settings: експорт та імпорт повертають те саме", () => {
     const mine = S.clean({ metrics: ["formAdr", "formRating", "utility"], groups: ["nades", "duels"], sample: 20, today: false });
     eq(S.unpack(S.pack(mine)), mine);

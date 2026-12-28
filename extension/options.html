@@ -12,11 +12,13 @@
   main { max-width: 1080px; margin: 0 auto; padding: 20px 20px 80px; }
   header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 16px; }
   h1 { font-size: 20px; margin: 0; } #version { color: var(--muted); font-size: 12px; font-weight: 400; }
-  header label { margin-left: auto; }
+  .langs { display: flex; margin-left: auto; border: 1px solid #3a3a3a; border-radius: 6px; overflow: hidden; }
+  .langs button { border: 0; border-radius: 0; } .langs [aria-pressed=true] { background: var(--accent); color: #141414; font-weight: 600; } .langs button:focus-visible { outline-offset: -3px; outline-color: #fff; }
   h2 { font-size: 15px; margin: 0 0 10px; }
   h3 { font-size: 13px; margin: 0; font-weight: 600; flex: 1; }
   .layout { display: grid; grid-template-columns: minmax(0, 1fr) 392px; gap: 24px; align-items: start; }
   aside { position: sticky; top: 20px; display: grid; gap: 16px; }
+  @media (min-width: 901px) { aside { max-height: calc(100vh - 40px); overflow-y: auto; scrollbar-width: thin; } }
   section { padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 14px; }
   @media (max-width: 900px) { .layout { grid-template-columns: minmax(0, 1fr); } aside { position: static; order: -1; } #preview, .support { max-width: 392px; } }
 
@@ -73,7 +75,7 @@
   <header>
     <h1>HeadsUp <span id="version"></span></h1>
     <a id="site" target="_blank" rel="noopener noreferrer" data-t="site" hidden></a>
-    <label><span data-t="language"></span> <select id="language"><option value="uk">Українська</option><option value="en">English</option></select></label>
+    <div class="langs" id="language" role="group"><button type="button" data-lang="uk" lang="uk">Українська</button><button type="button" data-lang="en" lang="en">English</button></div>
   </header>
 
   <div class="layout">

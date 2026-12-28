@@ -11,15 +11,18 @@ In a match room it shows:
 - stats you choose under every player, with a second set on the back of the panel;
 - a role (Sniper, Opener, Support, Lurker, Baiter, Star player or Rifler) and the reason for it on hover;
 - FACEIT's own rating and Round Swing, duels, clutches and grenades;
-- approximate win and ban odds on each map;
+- a chart of approximate win and ban odds for every map during the veto;
 - every player's record on a map when you hover it;
+- what any number means when you hover it;
 - how a player is doing today compared with their usual level.
 
-It needs no FACEIT API key and has no server of its own. The interface is in English and Ukrainian.
+It needs no FACEIT API key and has no server of its own. The interface is in English and Ukrainian; the switch is at the top of the settings page.
 
 ## Install
 
-**Chrome, Edge, Opera**
+**Chrome, Edge, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/idnadlphdliipffmoofgmcommhoaangg).
+
+**The same browsers, by hand**
 
 1. [Download the ZIP](https://github.com/w133y/headsup/archive/refs/heads/main.zip) and unpack it.
 2. Open `chrome://extensions` (`edge://extensions` in Edge) and turn on Developer mode.

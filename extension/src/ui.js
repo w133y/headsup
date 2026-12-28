@@ -77,6 +77,21 @@
     .mapline b.good { color: var(--good); } .mapline b.bad { color: var(--bad); }
     .mapline .scale { height: 3px; color: #8a8a8a; } .mapline .scale.good { color: var(--good); } .mapline .scale.bad { color: var(--bad); }
     .mapline .scale::after { background: #161616; }
+    /* Діаграма: сітка посередині, підписи карт по колу. 66px збоку і 64px згори лишають місце для підписів 62x58. */
+    .radar { padding: 8px 6px; margin: 4px 0 10px; background: var(--fcs-surface, #161616); border: 1px solid var(--fcs-edge, #282828); border-radius: 6px; font: 11px/1.3 "Segoe UI", Roboto, Arial, sans-serif; color: #9a9a9a; }
+    .radar .title { color: #f2f2f2; text-align: center; margin-bottom: 6px; }
+    .web { position: relative; max-width: var(--web, 380px); margin: 0 auto; }
+    .web svg { display: block; width: calc(100% - 132px); margin: 0 66px; padding: 64px 0; box-sizing: content-box; overflow: visible; }
+    .web svg * { vector-effect: non-scaling-stroke; }
+    .grid { fill: none; stroke: #ffffff2e; } .grid.half { stroke: #ffffff8c; stroke-dasharray: 3 3; }
+    .shape { stroke-width: 1.5; stroke-linejoin: round; } .shape.them { fill: #b4b4b447; stroke: #b4b4b4; } .shape.us { fill: color-mix(in srgb, var(--accent) 45%, transparent); stroke: var(--accent); }
+    .dot { fill: var(--accent); }
+    .tile { position: absolute; display: grid; align-content: center; justify-items: center; width: 62px; height: 58px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: 6px; background: none; color: #9a9a9a; font: 10px/1.25 "Segoe UI", Roboto, Arial, sans-serif; font-variant-numeric: tabular-nums; cursor: help; }
+    .tile .name { color: #f2f2f2; font-size: 12px; font-weight: 600; } .tile b { color: #f2f2f2; font-size: 15px; line-height: 1.2; } .tile b.good { color: var(--good); } .tile b.bad { color: var(--bad); }
+    .tile:hover, .tile.here { background: color-mix(in srgb, var(--accent) 22%, transparent); } .tile:focus-visible { outline: 2px solid var(--accent); }
+    .tile.out .name { color: #7a7a7a; text-decoration: line-through; } .tile.out b { color: var(--bad); }
+    .key { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 14px; } .key span::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 2px; background: #b4b4b4; }
+    .key .us::before { background: var(--accent); } .key .half::before { width: 14px; height: 0; border-top: 1px dashed #b4b4b4; border-radius: 0; background: none; vertical-align: 3px; }
     .promo { padding-bottom: 5px; align-items: baseline; cursor: auto; } .promo a { flex: 1 1 100%; color: #f2f2f2; font-size: 12px; }
     .promo button { margin-left: auto; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; } .promo button:hover { color: #fff; }
     .promo button:focus-visible { outline: 2px solid var(--accent); }
@@ -95,8 +110,9 @@
     for (const k of ["surface", "edge"]) x ? el.style.setProperty("--fcs-" + k, x[k]) : el.style.removeProperty("--fcs-" + k);
   }
 
-  function h(tag, attrs, ...children) {
-    const el = document.createElement(tag);
+  const h = (tag, attrs, ...children) => fill(document.createElement(tag), attrs, children);
+  const svg = (tag, attrs, ...children) => fill(document.createElementNS("http://www.w3.org/2000/svg", tag), attrs, children);
+  function fill(el, attrs, children) {
     for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined && v !== "") el.setAttribute(k, v);
     for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
     return el;
@@ -114,21 +130,79 @@
     turn: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
   };
   function icon(id) {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("d", ICONS[id]);
-    svg.append(path);
-    return svg;
+    return svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" }, svg("path", { d: ICONS[id] }));
   }
+
+  // ---------- Підказка ----------
+
+  // Одна на сторінку і поза плашками, бо вони обрізають усе, що виходить за край.
+  // Елемент із tip(...) показує при наведенні назву, пояснення і дрібнішим шрифтом примітку.
+  // Підказка стає над елементом, а з data-below під ним. data-narrow робить її вузькою.
+  const tip = (title, text, note) => ({ "data-tip": title, "data-text": text, "data-note": note });
+  const TIP_CSS = `
+    :host { all: initial; position: fixed; left: 0; top: 0; z-index: 2147483000; pointer-events: none; }
+    :host([hidden]) { display: none; }
+    div { box-sizing: border-box; max-width: 260px; padding: 7px 10px 8px; background: #232323; border: 1px solid #4a4a4a; border-radius: 6px; box-shadow: 0 4px 16px #000a; color: #e4e4e4; font: 12px/1.4 "Segoe UI", Roboto, Arial, sans-serif; white-space: pre-line; }
+    .narrow { max-width: 176px; } b { display: block; color: #fff; font-weight: 600; } small { display: block; margin-top: 3px; color: #a8a8a8; font-size: 11px; }
+  `;
+  let tipHost = null;
+  let tipFor = null; // елемент, на який наведено
+  let tipTimer = null;
+  let tipClosed = 0;
+
+  function hideTip() {
+    clearTimeout(tipTimer);
+    if (tipHost && !tipHost.hidden) {
+      tipHost.hidden = true;
+      tipClosed = Date.now();
+    }
+    tipFor = null;
+  }
+
+  function showTip() {
+    if (!tipFor?.isConnected) return hideTip();
+    if (!tipHost) {
+      tipHost = document.createElement("div");
+      tipHost.className = "fcs-tip";
+      tipHost.attachShadow({ mode: "open" }).append(h("style", {}, TIP_CSS), h("div", { role: "tooltip" }));
+    }
+    if (!tipHost.isConnected) document.body.append(tipHost);
+    const { tip: title, text, note } = tipFor.dataset;
+    const box = tipHost.shadowRoot.lastChild;
+    box.classList.toggle("narrow", "narrow" in tipFor.dataset);
+    box.replaceChildren(h("b", {}, title), text || "", ...(note ? [h("small", {}, note)] : []));
+    tipHost.hidden = false;
+    tipHost.style.translate = "0 0";
+    const at = tipFor.getBoundingClientRect();
+    const own = tipHost.getBoundingClientRect();
+    const x = Math.max(8, Math.min(document.documentElement.clientWidth - own.width - 8, at.left + (at.width - own.width) / 2));
+    const above = at.top - own.height - 6;
+    const below = at.bottom + 6;
+    const fits = below + own.height + 8 <= document.documentElement.clientHeight;
+    const y = above < 8 || ("below" in tipFor.dataset && fits) ? below : above;
+    tipHost.style.translate = `${Math.round(x)}px ${Math.round(y)}px`;
+  }
+
+  // Перша підказка чекає мить, щоб не блимати під рухомим курсором. Сусідні відкриваються одразу.
+  function tips(root) {
+    root.addEventListener("pointerover", (e) => {
+      const el = e.target.closest?.("[data-tip]");
+      if (!el || el === tipFor) return;
+      const wait = Date.now() - tipClosed < 300 ? 0 : 200;
+      hideTip();
+      tipFor = el;
+      tipTimer = setTimeout(showTip, wait);
+    });
+    root.addEventListener("pointerout", (e) => tipFor && !tipFor.contains(e.relatedTarget) && hideTip());
+    root.addEventListener("pointerdown", hideTip);
+  }
+  addEventListener("scroll", () => tipFor && hideTip(), { capture: true, passive: true });
 
   function host(kind) {
     const el = document.createElement("div");
     el.className = "fcs-host";
     el.dataset.fcs = kind;
-    el.attachShadow({ mode: "open" });
+    tips(el.attachShadow({ mode: "open" }));
     return el;
   }
 
@@ -142,6 +216,7 @@
     }
     while (style.nextSibling) style.nextSibling.remove();
     style.after(...nodes);
+    if (tipFor && !tipFor.isConnected) hideTip(); // те, на що було наведено, щойно замінили
   }
 
   const has = (v) => v !== null && v !== undefined && !(typeof v === "number" && Number.isNaN(v));
@@ -159,8 +234,8 @@
   // Останні матчі: колір це результат, висота це рейтинг у матчі. Пунктир стоїть на рейтингу 1.00.
   const PIP = 14; // пікселів на 1.00 рейтингу, місця вистачає до 2.00
   function pips(last, t) {
-    const text = `${t.lastResults}: ${last.map((x) => (x.win ? t.won : t.lost) + (has(x.rating) ? " " + f2(x.rating) : "")).join(", ")}`;
-    return h("span", { class: "pips", role: "img", "aria-label": text, title: text }, last.map((x) => {
+    const text = last.map((x) => (x.win ? t.won : t.lost) + (has(x.rating) ? " " + f2(x.rating) : "")).join(", ");
+    return h("span", { class: "pips", role: "img", "aria-label": `${t.lastResults}: ${text}`, ...tip(t.lastResults, text, t.newestFirst) }, last.map((x) => {
       const bar = h("i", { class: (x.win ? "w" : "l") + (has(x.rating) ? "" : " unknown") });
       bar.style.height = Math.max(3, Math.min(28, (x.rating ?? 1) * PIP)) + "px";
       return bar;
@@ -180,8 +255,8 @@
     return n && n < FCS.core.MIN_MAP_MATCHES ? `${ctx.mapName}: ${t.only} ${countText(n, s)}` : `${ctx.mapName}: ${countText(n, s)} ${t.onMap}`;
   }
 
-  function badge(id, title) {
-    return h("span", { class: "badge " + id, role: "img", "aria-label": title, title }, ICONS[id] ? icon(id) : "?");
+  function badge(id, name, why, note) {
+    return h("span", { class: "badge " + id, role: "img", "aria-label": [name, why].filter(Boolean).join(". "), ...tip(name, why, note) }, ICONS[id] ? icon(id) : "?");
   }
 
   function turnButton(ctx, t) {
@@ -198,15 +273,17 @@
     if (!maps.some((m) => m.matches)) return h("div", { class: "sub" }, t.noMaps);
     const half = Math.ceil(maps.length / 2);
     const current = ctx.map || ctx.pickedMap;
+    const cell = (id, label, note) => tip(label, FCS.metricById[id].about[s.language], note);
+    const columns = [["mapWinRate", t.mapsWin], ["mapKd", "K/D"], ["mapMatches", t.mapsCount]];
     return h("div", { class: "maps" }, [maps.slice(0, half), maps.slice(half)].map((part) =>
-      h("div", {}, [t.maps, t.mapsWin, "K/D", t.mapsCount].map((x) => h("span", { class: "label" }, x)), part.flatMap((m) => {
+      h("div", {}, h("span", { class: "label" }, t.maps), columns.map(([id, label]) => h("span", { class: "label", ...cell(id, label) }, label)), part.flatMap((m) => {
         const enough = m.matches >= FCS.core.MIN_MAP_MATCHES; // з кількох матчів висновків не робимо
         const tone = (f, v) => (enough ? f(v) : "muted");
         return [
           h("span", { class: m.id === current ? "here" : "", title: m.name }, m.name),
-          h("span", { class: "value " + tone(FCS.format.winTone, m.winRate) }, m.matches ? pct(m.winRate) : "–"),
-          h("span", { class: "value " + tone(FCS.format.kdTone, m.kd) }, m.matches && has(m.kd) ? f2(m.kd) : "–"),
-          h("span", { class: "count" }, String(m.matches || 0)),
+          h("span", { class: "value " + tone(FCS.format.winTone, m.winRate), ...cell("mapWinRate", t.mapsWin, m.name) }, m.matches ? pct(m.winRate) : "–"),
+          h("span", { class: "value " + tone(FCS.format.kdTone, m.kd), ...cell("mapKd", "K/D", m.name) }, m.matches && has(m.kd) ? f2(m.kd) : "–"),
+          h("span", { class: "count", ...cell("mapMatches", t.mapsCount, m.name) }, String(m.matches || 0)),
         ];
       }))));
   }
@@ -245,22 +322,21 @@
     const recent = ctx.form && ctx.impact ? { kd: ctx.form.kd, swing: ctx.impact.swing, matches: ctx.impact.matches } : null;
     const { roles, block, onMap } = FCS.core.rolesFor(ctx.stats, ctx.map, recent);
     if (!roles) return row(t.noData, caption(ctx, s), badge("none", t.noData), last);
-    const why = (id) => `${t.roles[id]}. ${t.why[id](block, recent)} (${onMap ? t.roleOnMap : t.roleOverall})`;
-    return row(roles.map((id) => t.roles[id]).join(", "), caption(ctx, s), h("span", { class: "badges" }, roles.map((id) => badge(id, why(id)))), last);
+    return row(roles.map((id) => t.roles[id]).join(", "), caption(ctx, s), h("span", { class: "badges" }, roles.map((id) => badge(id, t.roles[id], t.why[id](block, recent), onMap ? ctx.mapName : t.roleOverall))), last);
   }
 
   // Шкала за сьогодні: від середини («як завжди») вправо краще, вліво гірше. Край це різниця у 40%.
   function today(info, s) {
     const t = FCS.TEXT[s.language];
     const when = info.sinceMidnight ? t.today : t.hours;
-    if (info.change === null) return [h("span", { title: t.todayHint }, `${when} ${t.notPlayed}`), h("div", { class: "scale" })];
+    if (info.change === null) return [h("span", tip(when, t.todayHint), `${when} ${t.notPlayed}`), h("div", { class: "scale" })];
     const percent = Math.round(info.change * 100);
     const tone = percent >= 5 ? "good" : percent <= -5 ? "bad" : "muted";
     const bar = h("i", { class: tone });
     bar.style[percent < 0 ? "right" : "left"] = "50%";
     bar.style.width = Math.min(50, (Math.abs(percent) / 40) * 50) + "%";
     return [
-      h("span", { title: t.todayHint }, `${when} ${countText(info.matches, s)}`, h("span", { class: "value " + tone }, (percent > 0 ? "+" : "") + percent + "%"), " " + t.versusUsual),
+      h("span", tip(when, t.todayHint), `${when} ${countText(info.matches, s)}`, h("span", { class: "value " + tone }, (percent > 0 ? "+" : "") + percent + "%"), " " + t.versusUsual),
       h("div", { class: "scale" }, bar),
     ];
   }
@@ -275,11 +351,12 @@
     const { steamId, nickname } = ctx.player;
     const empty = ctx.error && !ctx.stats && !ctx.form; // показувати нічого, лишаємо саме повідомлення
     const chosen = empty ? [] : (ctx.back ? s.back : s.metrics).map((id) => FCS.metricById[id]).filter((x) => x.id !== "formLast");
+    // Звідки число: назва карти, якщо на неї наведено, інакше група показника.
+    const note = (metric, few) => (few ? `${t.impactOnMap}: ${few}` : ctx.map && !["map", "leetify", "cswatch"].includes(metric.group) ? ctx.mapName : t[metric.group]);
     const main = chosen.filter((x) => !FCS.GROUPS.includes(x.group)).map((metric) => {
       // На карті рейтинг і swing рахуються з меншої кількості матчів, ніж решта: показуємо з якої.
       const few = ctx.map && ctx.impact && FCS.IMPACT_METRICS.includes(metric.id) ? ctx.impact.matches : null;
-      const scope = few ? `${t.impactOnMap}: ${few}` : ctx.map ? ctx.mapName : t[metric.group].toLowerCase();
-      return h("div", { title: `${metric.hint[lang]} (${scope})` },
+      return h("div", tip(metric.label[lang], metric.about[lang], note(metric, few)),
         h("span", { class: "label" }, metric.label[lang] + (few ? ` (${few})` : "")), valueNode(metric, ctx));
     });
     // Leetify і CSWatch просять посилання поруч зі своїми даними.
@@ -290,7 +367,7 @@
     const groups = s.groups.map((group) => {
       const items = chosen.filter((x) => x.group === group);
       return items.length ? h("div", { class: "group" }, items.map((metric) =>
-        h("span", { title: `${metric.hint[lang]} (${t[group]})` }, h("span", { class: "label" }, metric.label[lang]), valueNode(metric, ctx))), source[group]) : null;
+        h("span", tip(metric.label[lang], metric.about[lang], note(metric)), h("span", { class: "label" }, metric.label[lang]), valueNode(metric, ctx))), source[group]) : null;
     }).filter(Boolean);
     const [todayText, scale] = s.today && ctx.today && !ctx.back ? today(ctx.today, s) : [];
     const nick = encodeURIComponent(nickname);
@@ -307,24 +384,78 @@
     return node;
   }
 
-  // info: { win, ban, played, low, vetoes, ours }
-  function mapLine(info, s) {
-    const t = FCS.TEXT[s.language];
-    const parts = [];
-    const tone = (p) => (info.low ? "" : p >= 0.55 ? "good" : p < 0.45 ? "bad" : "");
-    if (has(info.win)) parts.push(h("span", {}, (info.ours ? t.win : t.winLeft) + " ", h("b", { class: tone(info.win) }, (info.low ? "~" : "") + pct(info.win))));
-    if (has(info.ban)) parts.push(h("span", {}, (info.ours ? t.ban : t.banLeft) + " ", h("b", {}, pct(info.ban))));
-    if (has(info.played)) parts.push(h("span", {}, t.picked + " ", h("b", {}, pct(info.played))));
-    if (!parts.length) return null;
-    const notes = [t.approx];
+  // Прогноз на карті. info: { win, ban, played, low, vetoes, ours, out }; out: карту вже забанено.
+  const winText = (info) => (info.low ? "~" : "") + pct(info.win);
+  function winTone(info) {
+    const shown = Math.round(info.win * 100); // за числом, яке видно: однакові 55% мають однаковий колір
+    return info.low ? "" : shown >= 55 ? "good" : shown < 45 ? "bad" : "";
+  }
+  function odds(info, t) {
+    return [
+      has(info.win) && [info.ours ? t.win : t.winLeft, winText(info), winTone(info)],
+      has(info.ban) && [info.ours ? t.ban : t.banLeft, pct(info.ban), ""],
+      has(info.played) && [t.picked, pct(info.played), ""],
+    ].filter(Boolean);
+  }
+  function oddsNote(info, t) {
+    const notes = [];
     if (info.low) notes.push(t.lowData);
     if (has(info.ban)) notes.push(info.vetoes ? `${t.vetoes}: ${info.vetoes}` : t.banByStrength);
+    return notes.map((x) => x + ".").join(" ");
+  }
+
+  // Рядок під однією картою: коли карту вже вибрано або шанс виграшу вимкнено.
+  function mapLine(info, s) {
+    const t = FCS.TEXT[s.language];
+    const parts = info.out ? [] : odds(info, t).map(([label, value, tone]) => h("span", {}, label + " ", h("b", { class: tone }, value)));
+    if (!parts.length) return null;
     let bar = null;
     if (has(info.win)) {
-      bar = h("div", { class: "scale " + tone(info.win) }, h("i"));
+      bar = h("div", { class: "scale " + winTone(info) }, h("i"));
       bar.firstChild.style.width = pct(info.win);
     }
-    return h("div", { class: "mapline", title: notes.join(". ") + "." }, parts, bar);
+    return h("div", { class: "mapline", ...tip(t.approx, oddsNote(info, t)) }, parts, bar);
+  }
+
+  // Діаграма на весь пул під час вето: на кожну карту вершина, кольоровий контур це наша команда, сірий суперник.
+  // maps: [{ id, name, ...info }], onHover(id або null): навели на підпис карти чи прибрали курсор.
+  function radar(maps, s, { ours, loading, onHover } = {}) {
+    const t = FCS.TEXT[s.language];
+    const point = (i, r) => [Math.sin((2 * Math.PI * i) / maps.length) * r, -Math.cos((2 * Math.PI * i) / maps.length) * r];
+    const outline = (radius) => maps.map((m, i) => point(i, radius(m)).map((x) => x.toFixed(1)).join()).join(" ");
+    // Шанси зазвичай тримаються біля 50%. Щоб різницю було видно, край сітки беремо якомога ближчий: 60, 70, 80 або 100%.
+    const far = Math.max(...maps.map((m) => Math.abs((m.win ?? 0.5) - 0.5)));
+    const span = [0.1, 0.2, 0.3].find((x) => far <= x) || 0.5;
+    const radius = (win) => 50 + (50 * (win - 0.5)) / span;
+    const ready = maps.every((m) => has(m.win));
+    const tile = (m, i) => {
+      const lines = m.out ? [] : odds(m, t);
+      const el = h("button", { type: "button", class: "tile" + (m.out ? " out" : ""), "data-map": m.id, ...tip(m.name, m.out ? t.banned : lines.map(([label, value]) => `${label}: ${value}`).join("\n"), lines.length ? `${t.approx}. ${oddsNote(m, t)}` : null) },
+        h("span", { class: "name" }, m.name),
+        m.out ? h("b", { role: "img", "aria-label": t.banned }, "✕") : h("b", { class: has(m.win) ? winTone(m) : "" }, has(m.win) ? winText(m) : loading ? "…" : "–"),
+        !m.out && has(m.ban) ? h("span", {}, `${t.banTile} ${pct(m.ban)}`) : null,
+        !m.out && has(m.played) ? h("span", {}, `${t.playedTile} ${pct(m.played)}`) : null);
+      const [x, y] = point(i, 1);
+      el.dataset.narrow = ""; // разом із data-below, щоб підказка не закривала діаграму
+      if (y > 0) el.dataset.below = "";
+      el.style.left = `calc(50% + ${x.toFixed(3)} * (50% - 31px))`;
+      el.style.top = `calc(50% + ${y.toFixed(3)} * (50% - 29px))`;
+      if (onHover) {
+        el.onmouseenter = el.onfocus = () => onHover(m.id);
+        el.onmouseleave = el.onblur = () => onHover(null);
+      }
+      return el;
+    };
+    const rings = Array.from({ length: 10 }, (_, k) => svg("polygon", { class: "grid" + (k === 4 ? " half" : ""), points: outline(() => (k + 1) * 10) }));
+    const axes = maps.map((_, i) => svg("path", { class: "grid", d: `M0 0L${point(i, 100).map((x) => x.toFixed(1)).join(" ")}` }));
+    const shapes = ready ? [
+      svg("polygon", { class: "shape them", points: outline((m) => radius(1 - m.win)) }),
+      svg("polygon", { class: "shape us", points: outline((m) => radius(m.win)) }),
+      ...maps.map((m, i) => (m.out ? null : svg("circle", { class: "dot", cx: point(i, radius(m.win))[0], cy: point(i, radius(m.win))[1], r: 2.5 }))),
+    ] : [];
+    return h("div", { class: "radar" }, h("div", { class: "title" }, t.odds),
+      h("div", { class: "web" }, svg("svg", { viewBox: "-100 -100 200 200", "aria-hidden": "true" }, rings, axes, shapes), maps.map(tile)),
+      h("div", { class: "key" }, h("span", { class: "us" }, ours ? t.us : t.left), h("span", {}, ours ? t.them : t.right), h("span", { class: "half" }, "50%")));
   }
 
   // Реклама партнера: завжди підписана і з кнопкою, що її ховає.
@@ -337,5 +468,5 @@
     return h("div", { class: "mapline promo" }, a, h("span", {}, t.ad), close);
   }
 
-  FCS.ui = { promo, turn, theme, surface, h, host, paint, strip, mapLine };
+  FCS.ui = { promo, turn, theme, surface, h, host, paint, strip, mapLine, radar, tip, tips, hideTip };
 })(globalThis);

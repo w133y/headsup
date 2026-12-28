@@ -91,6 +91,50 @@
     m("bans", "cswatch", "Бани", "Bans", (c) => c.cswatch?.bans, int, (v) => (v > 0 ? "bad" : "")),
   ];
 
+  // Коротке пояснення для підказки: що це число означає. Однакові показники мають спільний текст.
+  const ABOUT = {};
+  const about = (ids, uk, en) => ids.split(" ").forEach((id) => (ABOUT[id] = { uk, en }));
+  about("formRating", "Загальна оцінка гри від FACEIT. 1.00 це середній гравець.", "FACEIT's overall score for a player's game. 1.00 is average.");
+  about("ratingT", "FACEIT Rating лише в раундах за T. 1.00 це середній гравець.", "FACEIT Rating in T rounds only. 1.00 is average.");
+  about("ratingCt", "FACEIT Rating лише в раундах за CT. 1.00 це середній гравець.", "FACEIT Rating in CT rounds only. 1.00 is average.");
+  about("swing", "Round Swing: наскільки гравець у середньому змінює шанс команди виграти раунд. Плюс допомагає, мінус шкодить.", "Round Swing: how much the player shifts the team's chance to win a round, on average. Plus helps, minus hurts.");
+  about("swingT", "Round Swing лише в раундах за T: наскільки гравець змінює шанс команди виграти раунд.", "Round Swing in T rounds only: how much the player shifts the team's chance to win a round.");
+  about("swingCt", "Round Swing лише в раундах за CT: наскільки гравець змінює шанс команди виграти раунд.", "Round Swing in CT rounds only: how much the player shifts the team's chance to win a round.");
+  about("formKd kd mapKd", "Відношення вбивств до смертей. Більше 1 означає, що гравець частіше вбиває, ніж помирає.", "Kills divided by deaths. Above 1 means more kills than deaths.");
+  about("formAdr adr mapAdr", "Скільки урону гравець завдає в середньому за раунд.", "Average damage the player deals per round.");
+  about("formWinRate winRate mapWinRate", "Частка матчів, які гравець виграв.", "Share of matches the player won.");
+  about("formKr", "Скільки вбивств гравець робить у середньому за раунд.", "Average kills per round.");
+  about("formKills", "Скільки вбивств гравець робить у середньому за матч.", "Average kills per match.");
+  about("formHs hs", "Частка вбивств пострілом у голову.", "Share of kills that were headshots.");
+  about("formElo", "Скільки ELO гравець набрав або втратив за ці матчі.", "How much ELO the player gained or lost over these matches.");
+  about("streak", "Скільки матчів поспіль гравець виграв (+) або програв (-).", "How many matches in a row the player has won (+) or lost (-).");
+  about("formLast", "П'ять останніх матчів. Колір показує результат, висота показує рейтинг.", "The last five matches. Colour shows the result, height shows the rating.");
+  about("entry", "У якій частці раундів гравець брав участь у першій дуелі раунду.", "Share of rounds where the player took the first duel of the round.");
+  about("entryWin", "Яку частку перших дуелей раунду гравець виграв.", "Share of those first duels the player won.");
+  about("clutch1", "Як часто гравець виграє раунд, коли лишився сам проти одного.", "How often the player wins the round when left alone against one enemy.");
+  about("clutch2", "Як часто гравець виграє раунд, коли лишився сам проти двох.", "How often the player wins the round when left alone against two enemies.");
+  about("sniper", "Частка вбивств з AWP і Scout. Багато означає, що гравець снайпер.", "Share of kills with sniper rifles. A high number means the player is a sniper.");
+  about("flashes", "Скільки флешок гравець кидає в середньому за раунд.", "How many flashbangs the player throws per round, on average.");
+  about("flashWin", "Частка флешок, що засліпили ворога.", "Share of flashbangs that blinded an enemy.");
+  about("flashed", "Скількох ворогів гравець засліплює в середньому за раунд.", "How many enemies the player blinds per round, on average.");
+  about("utility", "Скільки урону гранатами гравець завдає в середньому за раунд.", "Average grenade damage per round.");
+  about("nadeDamage", "Скільки урону в середньому дає одна кинута граната.", "Average damage from one thrown grenade.");
+  about("nadeWin", "Частка гранат, що завдали урону.", "Share of grenades that dealt damage.");
+  about("elo", "Очки рейтингу FACEIT: за перемогу додаються, за поразку знімаються.", "FACEIT ranking points: a win adds some, a loss takes some away.");
+  about("level", "Рівень FACEIT від 1 до 10, залежить від ELO.", "FACEIT level from 1 to 10, based on ELO.");
+  about("matches", "Скільки матчів CS2 гравець зіграв на FACEIT.", "How many CS2 matches the player has played on FACEIT.");
+  about("mapMatches", "Скільки матчів гравець зіграв на цій карті. Що менше, то менше варто довіряти числам.", "How many matches the player has on this map. The fewer there are, the less the numbers mean.");
+  about("leetAim", "Оцінка стрільби від Leetify, від 0 до 100.", "Leetify's aim score, from 0 to 100.");
+  about("leetPositioning", "Оцінка вибору позицій від Leetify, від 0 до 100.", "Leetify's positioning score, from 0 to 100.");
+  about("leetUtility", "Оцінка гри гранатами від Leetify, від 0 до 100.", "Leetify's utility score, from 0 to 100.");
+  about("leetClutch", "Оцінка клатчів від Leetify. Більше означає краще.", "Leetify's clutch score. Higher is better.");
+  about("leetOpening", "Оцінка перших дуелей від Leetify. Більше означає краще.", "Leetify's opening duel score. Higher is better.");
+  about("leetCt", "Рейтинг Leetify за CT. Більше означає краще.", "Leetify rating on CT side. Higher is better.");
+  about("leetT", "Рейтинг Leetify за T. Більше означає краще.", "Leetify rating on T side. Higher is better.");
+  about("trust", "Оцінка довіри до акаунта від CSWatch. Вона приблизна і нічого не доводить.", "CSWatch's trust score for the account. It is an estimate and proves nothing.");
+  about("bans", "Скільки банів цього акаунта знає CSWatch.", "How many bans CSWatch has on record for this account.");
+  for (const x of METRICS) x.about = ABOUT[x.id];
+
   // Ці показники FACEIT дає лише за останні 30 матчів, окремим повільним запитом.
   const IMPACT_METRICS = ["formRating", "swing", "swingT", "swingCt", "ratingT", "ratingCt"];
 
@@ -126,12 +170,13 @@
         baiter: (b, r) => `Припущення: перша дуель лише у ${pct(b.entryRate)} раундів, K/D ${f2(r.kd)}, але swing ${swing(r.swing)}`,
         rifler: () => "Без вираженої спеціалізації",
       },
-      roleOnMap: "на цій карті", roleOverall: "загалом", noData: "Мало даних",
+      roleOverall: "Загалом", noData: "Мало даних",
       win: "Виграш", winLeft: "Виграш лівої команди", ban: "Бан суперника", banLeft: "Бан правої команди", picked: "Зіграють",
+      odds: "Шанс виграшу на картах", us: "Твоя команда", them: "Суперник", left: "Ліва команда", right: "Права команда", banTile: "бан", playedTile: "гра", banned: "Забанено",
       lowData: "Мало даних: у якійсь із команд менше трьох гравців мають 10+ матчів на цій карті",
       approx: "Приблизна оцінка", banByStrength: "Без історії вето: оцінка за силою карт", vetoes: "Враховано вето капітана",
-      count: { one: "матч", few: "матчі", many: "матчів", other: "матчу" }, recent: "Останні", onMap: "за весь час", impactOnMap: "лише останні матчі на цій карті", only: "лише",
-      today: "Сьогодні", hours: "За 8 годин", notPlayed: "ще не грав", versusUsual: "до норми", lastResults: "Рейтинг в останніх матчах, новіші зліва", won: "П", lost: "Х",
+      count: { one: "матч", few: "матчі", many: "матчів", other: "матчу" }, recent: "Останні", onMap: "усього", impactOnMap: "Лише останні матчі на цій карті", only: "лише",
+      today: "Сьогодні", hours: "За 8 годин", notPlayed: "ще не грав", versusUsual: "до норми", lastResults: "Рейтинг в останніх матчах", newestFirst: "Новіші зліва. Колір показує результат, висота показує рейтинг.", won: "П", lost: "Х",
       todayHint: "Середній рейтинг за цей час порівняно з попередніми матчами цього гравця. Середина шкали означає «як завжди».",
       loading: "Завантажую…", blocked: "FACEIT відмовив у доступі до статистики",
       positions: "Позиції", positionsHint: "Відкрити FaceitScout: теплокарти позицій (безкоштовно розмиті)",
@@ -150,12 +195,13 @@
         baiter: (b, r) => `A guess: opening duel in only ${pct(b.entryRate)} of rounds, K/D ${f2(r.kd)} but swing ${swing(r.swing)}`,
         rifler: () => "No clear specialisation",
       },
-      roleOnMap: "on this map", roleOverall: "overall", noData: "Not enough data",
+      roleOverall: "Overall", noData: "Not enough data",
       win: "Win", winLeft: "Left team wins", ban: "Enemy ban", banLeft: "Right team bans", picked: "Played",
+      odds: "Win chance by map", us: "Your team", them: "Opponents", left: "Left team", right: "Right team", banTile: "ban", playedTile: "play", banned: "Banned",
       lowData: "Not enough data: fewer than three players on a team have 10+ matches on this map",
       approx: "Rough estimate", banByStrength: "No veto history: estimated from map strength", vetoes: "Captain vetoes used",
-      count: { one: "match", other: "matches" }, recent: "Last", onMap: "all time", impactOnMap: "recent matches on this map only", only: "only",
-      today: "Today", hours: "Last 8 hours", notPlayed: "no matches yet", versusUsual: "vs usual", lastResults: "Rating in recent matches, newest first", won: "W", lost: "L",
+      count: { one: "match", other: "matches" }, recent: "Last", onMap: "all time", impactOnMap: "Recent matches on this map only", only: "only",
+      today: "Today", hours: "Last 8 hours", notPlayed: "no matches yet", versusUsual: "vs usual", lastResults: "Rating in recent matches", newestFirst: "Newest first. Colour shows the result, height shows the rating.", won: "W", lost: "L",
       todayHint: "Average rating over this period compared with this player's earlier matches. The middle of the scale means the usual level.",
       loading: "Loading…", blocked: "FACEIT refused access to the stats",
       positions: "Positions", positionsHint: "Open FaceitScout: position heatmaps (blurred on the free plan)",

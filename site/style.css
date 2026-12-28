@@ -50,9 +50,6 @@ nav a:hover { text-decoration: underline; }
 .card.on { border-color: var(--eye); }
 .card i { position: absolute; left: -1px; top: -13px; width: 60px; height: 84px; display: grid; place-items: center; background: #121212; border: 1px solid #2c2a33; border-radius: 8px; z-index: 1; font: 22px/1 "Dela Gothic One", sans-serif; color: var(--eye); }
 .card span:last-child { color: #a8a8a8; font-weight: 400; }
-.map { display: block; width: 100%; padding: 12px 14px; font: 600 16px/1.3 Onest, sans-serif; text-align: left; color: #fff; background: #24212b; border: 1px solid #3a3644; border-radius: 6px; cursor: pointer; }
-.map:hover, .map[aria-pressed=true] { border-color: var(--eye); }
-.map[aria-pressed=true] { background: var(--eye); color: var(--ink); }
 
 .features { padding-block: clamp(64px, 9vw, 120px); }
 dl { margin: 36px 0 0; }
@@ -83,7 +80,7 @@ html[lang=en] [data-only=uk], html[lang=uk] [data-only=en] { display: none; }
 
 @media (max-width: 1060px) {
   .room { grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 32px; }
-  .maps { order: -1; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+  .maps { order: -1; grid-column: 1 / -1; }
 }
 @media (max-width: 680px) {
   body { font-size: 17px; }

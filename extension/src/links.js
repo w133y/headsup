@@ -7,7 +7,7 @@
   // Порожнє посилання ховає свою кнопку.
   FCS.LINKS = {
     site: "https://headsup.w1z4rd.dev/",
-    author: "",
+    author: "https://ko-fi.com/w1z4rdd",
     ukraine: "https://u24.gov.ua/", // UNITED24, офіційна платформа держави
   };
 

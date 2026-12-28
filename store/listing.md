@@ -17,8 +17,9 @@ Under every player you see the numbers you chose: recent K/D, ADR and win rate, 
 
 Other things it shows:
 • a role such as Sniper, Opener or Support, with the reason when you hover it
-• approximate win and ban odds for each map
+• a chart of approximate win and ban odds for every map during the veto
 • every player's record on a map when you hover that map
+• what any number means when you hover it
 • how a player is doing today compared with their usual level
 
 You can reorder or hide any stat, pick a colour theme and move your settings between browsers with a file. The interface is in English and Ukrainian.
@@ -35,8 +36,9 @@ HeadsUp додає статистику в матч-рум FACEIT CS2.
 
 Що ще є:
 • роль, наприклад Снайпер, Опенер чи Сапорт, із поясненням при наведенні
-• приблизний шанс виграшу і бану на кожній карті
+• діаграма з приблизним шансом виграшу і бану на кожній карті під час вето
 • статистика всіх гравців на карті, на яку ти навів
+• пояснення будь-якого числа при наведенні
 • як гравець грає сьогодні порівняно зі своїм звичним рівнем
 
 Будь-який показник можна переставити або сховати, вибрати кольорову тему і перенести налаштування в інший браузер файлом. Інтерфейс українською та англійською.

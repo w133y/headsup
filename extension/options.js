@@ -15,7 +15,7 @@
       up: "Вище", down: "Нижче", remove: "Сховати", add: "Показати", main: "Головні числа", none: "На цьому боці нічого немає",
       transfer: "Перенести налаштування", export: "Експорт у файл", import: "Імпорт із файлу", reset: "Скинути", transferHint: "Файл можна відкрити в іншому браузері або дати другу. Ключа Leetify в ньому немає.",
       imported: "Налаштування імпортовано", importedOff: "Налаштування імпортовано. Leetify і CSWatch увімкни вручну: браузер має спитати твій дозвіл.", badFile: "Це не файл налаштувань цього розширення. Нічого не змінено.",
-      resetDone: "Повернуто типові налаштування", modeDone: "Вигляд змінено", undo: "Скасувати", site: "Сайт", author: "Підтримати автора", ukraine: "Підтримати Україну",
+      resetDone: "Повернуто типові налаштування", modeDone: "Вигляд змінено", undo: "Скасувати", site: "Сайт", author: "Підтримати проєкт", ukraine: "Підтримати Україну",
       tones: { bad: "слабко", low: "нижче середнього", avg: "звичайно", good: "добре", top: "топ" }, colors: "Кольори", colorsHint: "Фон завжди стає темним відтінком вибраного кольору, щоб ніки гравців читалися. Кольори потрапляють у файл експорту.",
       themes: { faceit: "Як на FACEIT", pink: "Рожева", violet: "Фіолетова", ocean: "Морська", colorblind: "Без червоного й зеленого" }, accent: "Акцент і рамка", tint: "Фон", formLast: "Останні 5 матчів лініями", promo: "Реклама партнера",
       roles: "Роль гравця", mapHover: "При наведенні на карту показувати статистику гравців на ній", today: "Шкала перфомансу за сьогодні", winChance: "Шанс виграшу на карті", banChance: "Шанс бану карти", links: "Посилання на позиції та Faceit Analyser",
@@ -36,7 +36,7 @@
       up: "Move up", down: "Move down", remove: "Hide", add: "Show", main: "Main numbers", none: "Nothing on this side",
       transfer: "Move your settings", export: "Export to file", import: "Import from file", reset: "Reset", transferHint: "Open the file in another browser or share it with a friend. It does not contain your Leetify key.",
       imported: "Settings imported", importedOff: "Settings imported. Turn on Leetify and CSWatch yourself: the browser has to ask for your permission.", badFile: "This is not a settings file from this extension. Nothing was changed.",
-      resetDone: "Default settings restored", modeDone: "View changed", undo: "Undo", site: "Website", author: "Support the author", ukraine: "Support Ukraine",
+      resetDone: "Default settings restored", modeDone: "View changed", undo: "Undo", site: "Website", author: "Support the project", ukraine: "Support Ukraine",
       tones: { bad: "weak", low: "below average", avg: "average", good: "good", top: "top" }, colors: "Colours", colorsHint: "The background always becomes a dark shade of the colour you pick, so that nicknames stay readable. Colours are included in the export file.",
       themes: { faceit: "FACEIT", pink: "Pink", violet: "Violet", ocean: "Ocean", colorblind: "No red and green" }, accent: "Accent and outline", tint: "Background", formLast: "Last 5 matches as bars", promo: "Partner ad",
       roles: "Player role", mapHover: "Hovering a map switches players to their stats on it", today: "Performance scale for today", winChance: "Map win chance", banChance: "Map ban chance", links: "Links to positions and Faceit Analyser",
@@ -50,7 +50,9 @@
     },
   };
 
-  // Вигаданий гравець для попереднього перегляду.
+  // Вигадані гравець і прогноз для попереднього перегляду: [карта, виграш, бан суперника, зіграють].
+  const ODDS = [["Mirage", 0.57, 0.17, 0.24], ["Dust2", 0.46, 0.52, 0.08], ["Inferno", 0.52, 0.3, 0.19], ["Ancient", 0.59, 0.2, 0.21], ["Nuke", 0.42, 0.48, 0.1], ["Anubis", 0.54, 0.33, 0.18], ["Overpass", 0.48]]
+    .map(([name, win, ban, played]) => ({ id: name, name, win, ban, played, vetoes: 8, ours: true, out: !ban }));
   const BLOCK = {
     matches: 1240, wins: 657, winRate: 0.53, kd: 1.16, adr: 82, hs: 51, entryRate: 0.28, entrySuccess: 0.53, sniperRate: 0.08,
     flashesPerRound: 0.4, flashedPerRound: 0.24, flashSuccess: 0.46, utilityDamage: 4.1, damagePerNade: 17, nadeSuccess: 0.41,
@@ -148,10 +150,11 @@
     const move = (to) => ((s.groups = swap(s.groups, s.groups.indexOf(id), s.groups.indexOf(visible[to]))), save());
     const title = id === "form" ? `${t.main}: ${TEXT[lang].form.toLowerCase()}` : TEXT[lang][id];
 
+    const about = (x) => ui.tip(metricById[x].label[lang], metricById[x].about[lang]);
     const list = h("ul", {}, shown.map((x, i) => {
       const { label, hint } = metricById[x];
       const named = (word) => `${word}: ${hint[lang]}`;
-      return h("li", { draggable: "true", "data-id": x }, h("b", {}, label[lang]), h("span", {}, hint[lang] === label[lang] ? "" : hint[lang]),
+      return h("li", { draggable: "true", "data-id": x, ...about(x) }, h("b", {}, label[lang]), h("span", {}, hint[lang] === label[lang] ? "" : hint[lang]),
         small("up:" + x, "↑", named(t.up), i === 0, () => set(swap(shown, i, i - 1))),
         small("down:" + x, "↓", named(t.down), i === shown.length - 1, () => set(swap(shown, i, i + 1))),
         small("hide:" + x, "×", named(t.remove), false, () => set(shown.filter((y) => y !== x))));
@@ -164,7 +167,7 @@
       ]),
       list, shown.length ? null : h("p", { class: "hint" }, t.none),
       hidden.length ? h("div", { class: "more" }, hidden.map((x) => {
-        const b = h("button", { "aria-label": `${there(x) ? t.move : t.add}: ${metricById[x].hint[lang]}`, "data-key": "show:" + x }, (there(x) ? "⇄ " : "+ ") + metricById[x].hint[lang]);
+        const b = h("button", { "aria-label": `${there(x) ? t.move : t.add}: ${metricById[x].hint[lang]}`, "data-key": "show:" + x, ...about(x) }, (there(x) ? "⇄ " : "+ ") + metricById[x].hint[lang]);
         b.onclick = () => set([...shown, x]);
         return b;
       })) : null);
@@ -183,8 +186,10 @@
     const flip = () => ui.turn($("preview").querySelector(".fcs-host"), () => ((side = side === "back" ? "metrics" : "back"), draw()));
     ui.paint(plate, ui.strip({ ...sampleContext(), back: side === "back", flip: s.flip ? flip : null }, s));
     const map = ui.host("preview-map");
-    const line = ui.mapLine({ ours: true, vetoes: 8, win: s.winChance ? 0.57 : null, ban: s.banChance ? 0.17 : null, played: s.banChance ? 0.69 : null }, s);
-    ui.paint(map, ...(line ? [line] : []));
+    map.style.setProperty("--web", "310px");
+    const odds = ODDS.map((m) => (s.banChance ? m : { ...m, ban: null, played: null }));
+    const forecast = s.winChance ? ui.radar(odds, s, { ours: true }) : ui.mapLine({ ...odds[0], win: null }, s);
+    ui.paint(map, ...(forecast ? [forecast] : []));
     const nodes = [h("div", { class: "card" }, h("i"), h("span", {}, "player"), h("span", {}, "2140")), plate, map];
     const partner = s.promo && FCS.activePartner(null);
     if (partner) {
@@ -226,7 +231,8 @@
     const focused = document.activeElement?.dataset.key; // списки малюються заново, фокус повертаємо самі
     document.documentElement.lang = s.language;
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t[el.dataset.t]));
-    $("language").value = s.language;
+    $("language").ariaLabel = t.language;
+    for (const b of $("language").children) b.setAttribute("aria-pressed", String(b.dataset.lang === s.language));
     $("sample").value = String(s.sample);
     if (!s.flip) side = "metrics";
     preview();
@@ -276,7 +282,7 @@
     }
   }
 
-  $("language").onchange = (e) => ((s.language = e.target.value), save().then(status));
+  for (const b of $("language").children) b.onclick = () => ((s.language = b.dataset.lang), save().then(status));
   $("sample").onchange = (e) => ((s.sample = Number(e.target.value)), save());
   for (const key of ["leetify", "cswatch"])
     $(key).onchange = async (e) => {
@@ -330,6 +336,7 @@
     $("keyStatus").textContent = key ? T[s.language].saved : T[s.language].cleared;
   };
 
+  ui.tips(document);
   draw();
   status();
 })();

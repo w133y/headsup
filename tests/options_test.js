@@ -12,7 +12,15 @@
   const rows = (g) => [...document.querySelectorAll(`[data-group="${g}"] li`)].map((x) => x.dataset.id);
   try {
     await wait(0);
-    $("#language").value = "uk"; $("#language").onchange({ target: $("#language") }); await wait(30);
+    await click($('[data-lang="uk"]'));
+    check("кнопка мови вмикає українську", document.documentElement.lang === "uk" && (await saved()).language === "uk" && $('[data-lang="uk"]').getAttribute("aria-pressed") === "true" && /Показники/.test($("main").innerText));
+    check("кожен показник має пояснення", [...document.querySelectorAll('li, [data-key^="show:"]')].every((x) => x.dataset.tip && /[а-яіїє]/i.test(x.dataset.text)));
+    const chart = () => $("#preview").lastElementChild.shadowRoot;
+    check("у перегляді є діаграма карт", chart().querySelectorAll(".tile").length === 7 && chart().querySelectorAll(".shape").length === 2);
+    const wins = () => [...document.querySelectorAll("#toggles input")].find((x) => /Шанс виграшу/.test(x.parentElement.textContent));
+    await click(wins());
+    check("без шансу виграшу діаграми немає", !chart().querySelector(".tile") && /Бан суперника/.test(chart().textContent));
+    await click(wins());
     const first = labels().length;
     check("стандартний вигляд позначено", key("mode:standard").getAttribute("aria-pressed") === "true");
     await click(key("mode:minimum"));
@@ -96,10 +104,11 @@
     check("і прибирає їх", !labels().includes("Довіра") && !$('[data-group="cswatch"]'));
 
     check("кнопка України веде на UNITED24", $("#ukraine").href === "https://u24.gov.ua/" && $("#ukraine").offsetHeight > 0);
+    check("кнопка проєкту веде на Ko-fi", $("#author").href === "https://ko-fi.com/w1z4rdd" && $("#author").offsetHeight > 0);
     check("кнопка без посилання схована", ["site", "author"].every((k) => Boolean(FCS.LINKS[k]) === $("#" + k).offsetHeight > 0));
     check("кнопки мають назви", [...document.querySelectorAll("button, a")].every((b) => b.textContent.trim() || b.ariaLabel));
     check("ширина 440: нічого не вилазить", document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollWidth + " > " + innerWidth);
-    $("#language").value = "en"; $("#language").onchange({ target: $("#language") }); await wait(50);
+    await click($('[data-lang="en"]')); await wait(50);
     check("англійською немає порожніх чи українських написів", !/undefined|[іїєґа-я]/i.test($("main").innerText.replace("Українська", "")), $("main").innerText.match(/.*(undefined|[іїєґа-я]).*/i)?.[0]);
   } catch (e) {
     failed++; lines.push("FAIL  " + e.stack);

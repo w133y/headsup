@@ -55,11 +55,12 @@
     return blocksByText(container, pool.map((m) => m.name));
   }
 
-  function attach(el, key) {
-    let host = el.nextElementSibling;
+  // Блок із цим ключем одразу після елемента або, якщо side = "before", перед ним.
+  function attach(el, key, side = "after") {
+    let host = side === "after" ? el.nextElementSibling : el.previousElementSibling;
     if (!(host?.classList.contains("fcs-host") && host.dataset.fcs === key)) {
       host = ui.host(key);
-      el.after(host);
+      el[side](host);
     }
     return host;
   }
@@ -181,7 +182,7 @@
     const us = state.mine || "faction1";
     const a = teamStats(state, "faction1");
     const b = teamStats(state, "faction2");
-    const ready = [...state.players.values()].every((p) => !p.loading);
+    const ready = (state.ready = [...state.players.values()].every((p) => !p.loading));
     const avgElo = (t) => {
       const xs = t.players.map((p) => p.elo).filter((x) => x !== null);
       return xs.length ? xs.reduce((x, y) => x + y, 0) / xs.length : null;
@@ -204,8 +205,9 @@
 
     state.maps = new Map(
       match.pool.map((m) => {
-        const info = { ours: Boolean(state.mine), vetoes, low: false };
-        const relevant = match.picked ? m.id === match.picked : !dropped.has(m.id);
+        // Забанені карти теж рахуємо, щоб контур діаграми не стрибав після кожного бану.
+        const info = { ours: Boolean(state.mine), vetoes, low: false, out: !match.picked && dropped.has(m.id) };
+        const relevant = !match.picked || m.id === match.picked;
         if (relevant && ready && base !== null) {
           const p = core.winChance(base, a, b, m.id);
           info.final1 = p;
@@ -213,7 +215,7 @@
           info.low = core.lowData(a, b, m.id);
           if (settings.winChance) info.win = us === "faction1" ? p : 1 - p;
         }
-        if (relevant && outcome) {
+        if (outcome && !info.out) {
           info.ban = outcome[other(us)][m.id];
           info.played = outcome.played[m.id];
         }
@@ -304,6 +306,10 @@
 
   // ---------- Малювання ----------
 
+  // Під час вето всі шанси на одній діаграмі. Після вибору карти лишається рядок під нею.
+  const showsRadar = (state) => settings.winChance && !state.match.picked && state.match.pool.length > 2;
+  const radar = (state, onHover) => ui.radar(state.match.pool.map((m) => ({ ...m, ...state.maps.get(m.id) })), settings, { ours: Boolean(state.mine), loading: !state.ready, onHover });
+
   // host: плашка в картці гравця. Без нього (запасна панель) плашка не перевертається.
   function playerContext(state, id, host) {
     const e = state.players.get(id);
@@ -355,24 +361,38 @@
     }
     join(pairs, remeasure);
     const info = document.querySelector('[name="info"]');
-    let last = null; // підпис під останньою картою
+    let last = null; // нижня картка карти або підпис під нею
     if (info) {
       areas.push(info);
       const blocks = mapBlocks(info, state.match.pool);
+      const inOrder = [...blocks.values()].sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+      const chart = showsRadar(state) && inOrder.length ? attach(inOrder[0], "radar", "before") : null;
+      const used = new Set([chart]);
+      if (chart) {
+        chart.style.gridColumn = "1 / -1"; // якщо FACEIT складе карти сіткою
+        render(chart, JSON.stringify([[...state.maps], state.ready, settings]), () => radar(state, (map) => (map ? showMap(chart, map) : leaveMap())));
+        for (const x of chart.shadowRoot.querySelectorAll(".tile")) x.classList.toggle("here", x.dataset.map === hover?.map);
+      }
       for (const map of state.match.pool) {
         const el = blocks.get(map.name);
         if (!el) continue;
-        const host = attach(el, "m:" + map.id);
-        if (!last || last.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING) last = host;
-        render(host, stamp, () => ui.mapLine(state.maps.get(map.id), settings));
-        for (const target of [el, host]) {
+        const targets = [el];
+        if (!chart) {
+          const host = attach(el, "m:" + map.id);
+          render(host, stamp, () => ui.mapLine(state.maps.get(map.id), settings));
+          targets.push(host);
+          used.add(host);
+        }
+        if (el === inOrder.at(-1)) last = targets.at(-1);
+        for (const target of targets) {
           if (!hovered.has(target)) {
-            target.addEventListener("mouseenter", () => showMap(target));
+            target.addEventListener("mouseenter", () => showMap(target, hovered.get(target)));
             target.addEventListener("mouseleave", leaveMap);
           }
           hovered.set(target, map.id);
         }
       }
+      for (const x of info.querySelectorAll('.fcs-host[data-fcs="radar"], .fcs-host[data-fcs^="m:"]')) if (!used.has(x)) x.remove();
     }
     if (remeasure) drawPromo(pairs.length > 0, last);
     // Якщо FACEIT змінить верстку, дані все одно видно в окремій панелі.
@@ -428,16 +448,15 @@
     const t = FCS.TEXT[settings.language];
     render(panel, JSON.stringify([state.version, settings, onlyError]), () => {
       if (onlyError) return ui.h("div", { class: "panel" }, [401, 403].includes(state.error) ? t.login : `${t.error} (${state.error})`);
-      const maps = state.match.pool.map((m) => [ui.h("div", { class: "name" }, m.name), ui.mapLine(state.maps.get(m.id), settings)]);
+      const maps = showsRadar(state) ? [radar(state)] : state.match.pool.map((m) => [ui.h("div", { class: "name" }, m.name), ui.mapLine(state.maps.get(m.id), settings)]);
       const players = [...state.players.values()].map((e) => [ui.h("div", { class: "name" }, e.player.nickname), ui.strip(playerContext(state, e.player.id), settings)]);
       return ui.h("div", { class: "panel" }, maps.flat(), players.flat());
     });
   }
 
   // Наведення на карту перемикає плашки всіх гравців на їхню статистику на ній.
-  function showMap(el) {
+  function showMap(el, map) {
     clearTimeout(hoverTimer);
-    const map = hovered.get(el);
     if (!settings.mapHover || !room?.match || hover?.map === map) return;
     hover = { map, el };
     draw(false);
@@ -478,6 +497,7 @@
     clearTimeout(hoverTimer);
     hover = null;
     panel = null;
+    ui.hideTip();
     document.querySelectorAll(".fcs-host").forEach(release);
   }
 
