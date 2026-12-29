@@ -22,7 +22,7 @@
   // ---------- Пошук елементів ----------
 
   // Класи на FACEIT змінюються з кожною збіркою, тому шукаємо за видимим текстом.
-  // Повертає найбільший блок, у якому є лише одна з назв.
+  // Повертає для кожної назви елемент із самим текстом (leaves) і найбільший блок, у якому є лише вона (blocks).
   function blocksByText(container, names) {
     const wanted = new Map(names.map((n) => [n.toLowerCase(), n]));
     const hits = new Map();
@@ -41,7 +41,7 @@
       }
       blocks.set(name, el);
     }
-    return blocks;
+    return { leaves: hits, blocks };
   }
 
   function mapBlocks(container, pool) {
@@ -52,7 +52,7 @@
       if (el) blocks.set(map.name, el);
     }
     if (blocks.size || pool.length < 2) return blocks;
-    return blocksByText(container, pool.map((m) => m.name));
+    return blocksByText(container, pool.map((m) => m.name)).blocks;
   }
 
   // Блок із цим ключем одразу після елемента або, якщо side = "before", перед ним.
@@ -110,6 +110,7 @@
       ui.theme(host, settings.colors, host.fcsNatural);
       for (const x of [host.fcsCard, host.fcsAvatar]) if (x) x.style.backgroundColor = own?.surface || "";
       if (host.fcsAvatar) host.fcsAvatar.style.borderColor = own?.edge || "";
+      style.transition = "border-color .2s"; // разом із рамкою плашки
       style.borderColor = hover ? accent : own?.edge || "";
       style.borderBottomColor = "transparent";
       style.borderBottomLeftRadius = style.borderBottomRightRadius = "0";
@@ -119,7 +120,7 @@
   // Повертаємо картці FACEIT її власний вигляд.
   function release(host) {
     for (const x of [host.fcsCard, host.fcsAvatar])
-      for (const k of ["background-color", "border-color", "border-bottom-left-radius", "border-bottom-right-radius"]) x?.style.removeProperty(k);
+      for (const k of ["background-color", "border-color", "transition", "border-bottom-left-radius", "border-bottom-right-radius"]) x?.style.removeProperty(k);
     host.remove();
   }
 
@@ -242,6 +243,15 @@
     await chrome.storage.local.set({ predictions: Object.fromEntries(recent) });
   }
 
+  function loadCountries(state) {
+    if (!settings.flags || !state?.match || state.countries) return;
+    state.countries = {};
+    api.countries([...state.players.keys()]).then((v) => {
+      state.countries = v;
+      touch(state);
+    }, () => {}); // без прапорів решта працює так само
+  }
+
   async function openRoom(matchId) {
     const state = {
       matchId, match: null, players: new Map(), veto: [], maps: new Map(), mine: null, error: null,
@@ -260,6 +270,7 @@
       for (const p of match[f].players) state.players.set(p.id, { player: p, stats: null, rows: null, loading: true });
     }
     touch(state);
+    loadCountries(state);
     poll(state);
 
     await Promise.all(["faction1", "faction2"].flatMap((f) => match[f].players.map((p) => loadPlayer(state, p, p.id === match[f].captain))));
@@ -310,6 +321,14 @@
   const showsRadar = (state) => settings.winChance && !state.match.picked && state.match.pool.length > 2;
   const radar = (state, onHover) => ui.radar(state.match.pool.map((m) => ({ ...m, ...state.maps.get(m.id) })), settings, { ours: Boolean(state.mine), loading: !state.ready, onHover });
 
+  // Прапор стоїть одразу після ніка, у тому ж елементі.
+  function drawFlag(nick, country) {
+    let host = nick.querySelector(":scope > .fcs-host");
+    if (!settings.flags || !country) return host?.remove();
+    if (!host) nick.append((host = ui.host("flag")));
+    render(host, country + settings.language, () => ui.flag(country, settings.language));
+  }
+
   // host: плашка в картці гравця. Без нього (запасна панель) плашка не перевертається.
   function playerContext(state, id, host) {
     const e = state.players.get(id);
@@ -350,10 +369,11 @@
       if (!container) continue;
       areas.push(container);
       const players = state.match[f].players;
-      const blocks = blocksByText(container, players.map((p) => p.nickname));
+      const { leaves, blocks } = blocksByText(container, players.map((p) => p.nickname));
       for (const p of players) {
         const el = blocks.get(p.nickname);
         if (!el) continue;
+        drawFlag(leaves.get(p.nickname), state.countries?.[p.id]);
         const host = attach(el, "p:" + p.id);
         render(host, playerStamp + state.flipped.has(p.id), () => ui.strip(playerContext(state, p.id, host), settings));
         pairs.push([el, host]);
@@ -449,7 +469,7 @@
     render(panel, JSON.stringify([state.version, settings, onlyError]), () => {
       if (onlyError) return ui.h("div", { class: "panel" }, [401, 403].includes(state.error) ? t.login : `${t.error} (${state.error})`);
       const maps = showsRadar(state) ? [radar(state)] : state.match.pool.map((m) => [ui.h("div", { class: "name" }, m.name), ui.mapLine(state.maps.get(m.id), settings)]);
-      const players = [...state.players.values()].map((e) => [ui.h("div", { class: "name" }, e.player.nickname), ui.strip(playerContext(state, e.player.id), settings)]);
+      const players = [...state.players.values()].map((e) => [ui.h("div", { class: "name" }, e.player.nickname, settings.flags && ui.flag(state.countries?.[e.player.id], settings.language)), ui.strip(playerContext(state, e.player.id), settings)]);
       return ui.h("div", { class: "panel" }, maps.flat(), players.flat());
     });
   }
@@ -511,6 +531,8 @@
   }
 
   async function start() {
+    // Мову сторінки FACEIT запам'ятовуємо, щоб і налаштування відкрилися нею.
+    if (!(await chrome.storage.local.get("settings")).settings) await chrome.storage.local.set({ settings: { language: FCS.settings.DEFAULTS.language } });
     settings = await FCS.settings.load();
     ({ hiddenPromo = null } = await chrome.storage.local.get("hiddenPromo"));
     FCS.settings.onChange((s) => {
@@ -519,6 +541,7 @@
       settings = s;
       if (reload || (needsImpact() && !before)) clear();
       checkRoute();
+      loadCountries(room);
       schedule();
     });
     addEventListener("resize", () => room && schedule());

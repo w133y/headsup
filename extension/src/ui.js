@@ -8,10 +8,12 @@
   const CSS = `
     :host { all: initial; display: block; ${TONES.map(([k, v]) => `--${k}: var(--fcs-${k}, ${v});`).join(" ")} }
     * { box-sizing: border-box; }
+    :host([data-fcs=flag]) { display: inline-block; margin: 0 1px 0 6px; vertical-align: -2px; }
+    .flag { display: block; width: 18px; height: 13px; border-radius: 2px; box-shadow: 0 0 0 1px #ffffff2e; cursor: help; } .name .flag { display: inline-block; margin-left: 6px; vertical-align: -2px; }
     .strip, .mapline, .panel { font: 12px/1.3 "Segoe UI", Roboto, Arial, sans-serif; color: #f2f2f2; }
     .strip, .mapline { overflow: hidden; background: var(--fcs-surface, #161616); border: 1px solid var(--fcs-edge, #282828); border-radius: 6px; margin: 4px 0 10px; }
     .mapline { position: relative; }
-    .strip { padding: 8px 10px 10px; transition: border-color .15s; } /* без position: аватар FACEIT звисає на плашку і має бути зверху */
+    .strip { padding: 8px 10px 10px; transition: border-color .2s; } /* без position: аватар FACEIT звисає на плашку і має бути зверху */
     .strip.on-map { border-color: var(--accent); }
     :host([data-joined]) .strip { margin: 0 0 6px; padding-top: 15px; border-top: 0; border-radius: 0 0 4px 4px; }
     .bad { color: var(--bad); } .low { color: var(--low); } .good { color: var(--good); } .top { color: var(--top); }
@@ -86,7 +88,7 @@
     .grid { fill: none; stroke: #ffffff2e; } .grid.half { stroke: #ffffff8c; stroke-dasharray: 3 3; }
     .shape { stroke-width: 1.5; stroke-linejoin: round; } .shape.them { fill: #b4b4b447; stroke: #b4b4b4; } .shape.us { fill: color-mix(in srgb, var(--accent) 45%, transparent); stroke: var(--accent); }
     .dot { fill: var(--accent); }
-    .tile { position: absolute; display: grid; align-content: center; justify-items: center; width: 62px; height: 58px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: 6px; background: none; color: #9a9a9a; font: 10px/1.25 "Segoe UI", Roboto, Arial, sans-serif; font-variant-numeric: tabular-nums; cursor: help; }
+    .tile { position: absolute; display: grid; align-content: center; justify-items: center; width: 62px; height: 58px; padding: 0; transform: translate(-50%, -50%); border: 0; border-radius: 6px; background: none; color: #9a9a9a; font: 10px/1.25 "Segoe UI", Roboto, Arial, sans-serif; font-variant-numeric: tabular-nums; cursor: help; transition: background .2s; }
     .tile .name { color: #f2f2f2; font-size: 12px; font-weight: 600; } .tile b { color: #f2f2f2; font-size: 15px; line-height: 1.2; } .tile b.good { color: var(--good); } .tile b.bad { color: var(--bad); }
     .tile:hover, .tile.here { background: color-mix(in srgb, var(--accent) 22%, transparent); } .tile:focus-visible { outline: 2px solid var(--accent); }
     .tile.out .name { color: #7a7a7a; text-decoration: line-through; } .tile.out b { color: var(--bad); }
@@ -206,6 +208,19 @@
     return el;
   }
 
+  // Нові числа проявляються плавно, хвилею зліва направо й згори вниз. Те, що не змінилося, стоїть на місці.
+  const looks = (x) => [x.className, x.textContent, ...[x, ...x.children].map((c) => c.getAttribute("aria-label"))].join();
+  function refresh(old, next) {
+    const parts = () => [...old.querySelectorAll(".value, .label, .title, .sub, .pips, .badges")];
+    const before = parts().map(looks);
+    old.className = next.className; // той самий елемент, тож рамка змінює колір плавно
+    old.onclick = next.onclick;
+    old.replaceChildren(...next.childNodes);
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches; // тоді лише проявляємо, без руху і хвилі
+    parts().filter((x, i) => looks(x) !== before[i]).forEach((x, i) =>
+      x.animate([{ opacity: 0, transform: still ? "none" : "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 240, delay: still ? 0 : Math.min(i * 10, 120), easing: "cubic-bezier(.2, .7, .3, 1)", fill: "backwards" }));
+  }
+
   // Стилі створюємо раз на блок, далі міняємо лише вміст.
   function paint(el, ...nodes) {
     let style = el.shadowRoot.querySelector("style");
@@ -214,8 +229,12 @@
       style.textContent = CSS;
       el.shadowRoot.append(style);
     }
-    while (style.nextSibling) style.nextSibling.remove();
-    style.after(...nodes);
+    const old = style.nextSibling;
+    if (nodes.length === 1 && old?.matches(".strip") && nodes[0].matches(".strip") && !el.fcsTurning) refresh(old, nodes[0]);
+    else {
+      while (style.nextSibling) style.nextSibling.remove();
+      style.after(...nodes);
+    }
     if (tipFor && !tipFor.isConnected) hideTip(); // те, на що було наведено, щойно замінили
   }
 
@@ -303,8 +322,8 @@
     el.fcsTurning = true;
     spin(0, 90, "ease-in");
     setTimeout(() => {
-      el.fcsTurning = false;
       swap();
+      el.fcsTurning = false;
       spin(-90, 0, "ease-out");
     }, HALF);
   }
@@ -458,6 +477,19 @@
       h("div", { class: "key" }, h("span", { class: "us" }, ours ? t.us : t.left), h("span", {}, ours ? t.them : t.right), h("span", { class: "half" }, "50%")));
   }
 
+  // Прапор країни за її кодом ("ua"). Назву країни видно при наведенні. Невідомий код дає null.
+  let sheet = null; // спільна картинка з усіма прапорами
+  function flag(country, lang) {
+    const { codes, columns, width, height, image } = FCS.FLAGS;
+    const at = codes.match(/../g).indexOf(String(country).toLowerCase());
+    if (at < 0) return null;
+    const name = new Intl.DisplayNames([lang], { type: "region" }).of(country.toUpperCase());
+    const el = h("canvas", { class: "flag", width, height, role: "img", "aria-label": name, ...tip(name) });
+    if (!sheet) (sheet = new Image()).src = image;
+    sheet.decode().then(() => el.getContext("2d").drawImage(sheet, -(at % columns) * width, -Math.floor(at / columns) * height), () => el.remove());
+    return el;
+  }
+
   // Реклама партнера: завжди підписана і з кнопкою, що її ховає.
   function promo(partner, s, hide) {
     const t = FCS.TEXT[s.language];
@@ -468,5 +500,5 @@
     return h("div", { class: "mapline promo" }, a, h("span", {}, t.ad), close);
   }
 
-  FCS.ui = { promo, turn, theme, surface, h, host, paint, strip, mapLine, radar, tip, tips, hideTip };
+  FCS.ui = { promo, turn, theme, surface, h, host, paint, strip, mapLine, radar, flag, tip, tips, hideTip };
 })(globalThis);

@@ -98,6 +98,12 @@ class H(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
+        if self.path == "/api/user-summary/v2/list":
+            # Один гравець без країни, один із невідомою
+            hits.append(self.path)
+            ids = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["ids"]
+            codes = ["ua", "pl", "de", "fr", "se", "gb", "kz", "", "zz", "ua"]
+            return self.send({"payload": {x: {"id": x, "country": codes[int(x[1:])]} for x in ids}})
         # Сторінка тестів надсилає сюди свій звіт, щоб його було видно в консолі
         print(self.rfile.read(int(self.headers["Content-Length"])).decode(), flush=True)
         self.send({})

@@ -29,7 +29,6 @@ nav a:hover { text-decoration: underline; }
 .hero { padding-block: clamp(32px, 6vw, 80px) 28px; display: grid; gap: 28px; justify-items: start; }
 .buttons { display: flex; flex-wrap: wrap; gap: 12px; }
 .button { display: inline-flex; align-items: baseline; gap: 8px; padding: 13px 22px; border: 2px solid var(--ink); border-radius: 10px; font-weight: 600; text-decoration: none; transition: background .15s, color .15s; }
-.button small { font-weight: 400; font-size: 14px; }
 .button.main { background: var(--ink); color: #fff; }
 .button.plain { border-color: transparent; text-decoration: underline; padding-inline: 8px; }
 .button:not(.plain):hover { background: var(--eye); color: var(--ink); }
@@ -46,7 +45,7 @@ nav a:hover { text-decoration: underline; }
 #demo .lead { color: #c9c6d4; margin-top: 14px; }
 .room { display: grid; grid-template-columns: 330px minmax(0, 1fr) 330px; gap: 0 32px; margin-top: 36px; align-items: start; }
 .team, .maps { display: grid; gap: 14px; align-content: start; }
-.card { position: relative; display: flex; align-items: center; justify-content: space-between; height: 58px; margin-top: 14px; padding: 0 14px 0 74px; background: #121212; border: 1px solid #2c2a33; border-bottom: 0; border-radius: 4px 4px 0 0; font-weight: 600; font-size: 15px; }
+.card { position: relative; display: flex; align-items: center; justify-content: space-between; height: 58px; margin-top: 14px; padding: 0 14px 0 74px; background: #121212; border: 1px solid #2c2a33; border-bottom: 0; border-radius: 4px 4px 0 0; font-weight: 600; font-size: 15px; transition: border-color .2s; }
 .card.on { border-color: var(--eye); }
 .card i { position: absolute; left: -1px; top: -13px; width: 60px; height: 84px; display: grid; place-items: center; background: #121212; border: 1px solid #2c2a33; border-radius: 8px; z-index: 1; font: 22px/1 "Dela Gothic One", sans-serif; color: var(--eye); }
 .card span:last-child { color: #a8a8a8; font-weight: 400; }

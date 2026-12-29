@@ -7,7 +7,7 @@
   const $ = (q) => document.querySelector(q);
   const key = (k) => $(`[data-key="${k}"]`);
   const click = async (el) => { el.click(); await wait(30); };
-  const labels = () => [...$("#preview .fcs-host").shadowRoot.querySelectorAll(".label")].map((x) => x.textContent);
+  const labels = () => [...$("#preview > .fcs-host").shadowRoot.querySelectorAll(".label")].map((x) => x.textContent);
   const saved = async () => (await chrome.storage.local.get("settings")).settings;
   const rows = (g) => [...document.querySelectorAll(`[data-group="${g}"] li`)].map((x) => x.dataset.id);
   try {
@@ -17,7 +17,13 @@
     check("кожен показник має пояснення", [...document.querySelectorAll('li, [data-key^="show:"]')].every((x) => x.dataset.tip && /[а-яіїє]/i.test(x.dataset.text)));
     const chart = () => $("#preview").lastElementChild.shadowRoot;
     check("у перегляді є діаграма карт", chart().querySelectorAll(".tile").length === 7 && chart().querySelectorAll(".shape").length === 2);
-    const wins = () => [...document.querySelectorAll("#toggles input")].find((x) => /Шанс виграшу/.test(x.parentElement.textContent));
+    const flagBox = () => [...document.querySelectorAll("#toggles input")].find((x) => /Прапор/.test(x.parentElement.textContent));
+    const flag = () => $("#preview .card .fcs-host").shadowRoot.querySelector("canvas");
+    check("прапор спершу ввімкнено, у перегляді він є", flagBox().checked && flag()?.dataset.tip === "Україна");
+    await click(flagBox());
+    check("прапор можна вимкнути", !flag() && (await saved()).flags === false);
+    await click(flagBox());
+    const wins = () => [...document.querySelectorAll("#toggles input")].find((x) => /Шанс перемоги/.test(x.parentElement.textContent));
     await click(wins());
     check("без шансу виграшу діаграми немає", !chart().querySelector(".tile") && /Бан суперника/.test(chart().textContent));
     await click(wins());
@@ -57,23 +63,23 @@
     check("групу можна підняти", at("Флешки") < at("Опени"), labels().join());
 
     await click(key("side:back"));
-    const isBack = () => /Докладніше/.test($("#preview .fcs-host").shadowRoot.textContent);
+    const isBack = () => /Докладніше/.test($("#preview > .fcs-host").shadowRoot.textContent);
     check("вкладка звороту показує зворот", isBack() && rows("form").includes("formKr") && !rows("form").includes("formKd"), rows("form").join());
     await click(key("show:formKd"));
     check("⇄ переносить показник на зворот", rows("form").includes("formKd") && !(await saved()).metrics.includes("formKd") && (await saved()).back.includes("formKd"));
-    $("#preview .fcs-host").shadowRoot.querySelector(".value").click(); await wait(500);
+    $("#preview > .fcs-host").shadowRoot.querySelector(".value").click(); await wait(500);
     check("клік по перегляду перевертає його", !isBack() && !labels().includes("K/D") && key("side:metrics").getAttribute("aria-pressed") === "true", labels().join());
     await click([...document.querySelectorAll("#toggles input")].find((x) => /перевертає/.test(x.parentElement.textContent)));
-    check("переворот можна вимкнути", $("#sides").hidden && !$("#preview .fcs-host").shadowRoot.querySelector(".turn"));
+    check("переворот можна вимкнути", $("#sides").hidden && !$("#preview > .fcs-host").shadowRoot.querySelector(".turn"));
     await click([...document.querySelectorAll("#toggles input")].find((x) => /перевертає/.test(x.parentElement.textContent)));
 
-    const shade = () => getComputedStyle($("#preview .fcs-host").shadowRoot.querySelector(".strip")).backgroundColor;
+    const shade = () => getComputedStyle($("#preview > .fcs-host").shadowRoot.querySelector(".strip")).backgroundColor;
     const plain = shade();
     await click(key("theme:pink"));
     check("рожева тема фарбує перегляд і зберігається", shade() !== plain && shade() === getComputedStyle($("#preview .card")).backgroundColor && (await saved()).colors.accent === "#ff4fa3", shade());
     const good = key("color:good"), before = (await saved()).colors.good;
     good.value = "#112233"; good.dispatchEvent(new Event("input"));
-    check("колір видно одразу, ще до збереження", getComputedStyle($("#preview .fcs-host").shadowRoot.querySelector(".value.good")).color === "rgb(17, 34, 51)" && (await saved()).colors.good === before && key("color:good") === good);
+    check("колір видно одразу, ще до збереження", getComputedStyle($("#preview > .fcs-host").shadowRoot.querySelector(".value.good")).color === "rgb(17, 34, 51)" && (await saved()).colors.good === before && key("color:good") === good);
     good.dispatchEvent(new Event("change")); await wait(30);
     check("після вибору колір збережено, тема стала власною", (await saved()).colors.good === "#112233" && !$("#themes [aria-pressed=true]"));
 

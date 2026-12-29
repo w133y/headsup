@@ -8,10 +8,10 @@
 
   // maps: [матчі, вінрейт, K/D] у порядку POOL; day: наскільки сьогодні краще чи гірше, ніж зазвичай
   const PLAYERS = [
-    { nickname: "moroz", elo: 2314, kd: 1.21, adr: 84, day: -0.22, maps: [[412, .56, 1.24], [201, .52, 1.17], [88, .44, 1.02], [140, .58, 1.31], [36, .47, .98], [95, .55, 1.2], [58, .43, 1.05]], style: { sniperRate: .41, entryRate: .15 } },
-    { nickname: "kava_na_b", elo: 2087, kd: 1.04, adr: 78, day: .14, maps: [[260, .53, 1.08], [344, .55, 1.12], [150, .51, 1.01], [62, .45, .94], [118, .5, 1.03], [71, .58, 1.1], [83, .46, .97]], style: { entryRate: .28, flashesPerRound: .33 } },
-    { nickname: "sova", elo: 2190, kd: .97, adr: 74, day: .05, maps: [[180, .48, .95], [97, .46, .92], [390, .57, 1.06], [201, .52, .99], [44, .5, .96], [120, .47, .93], [77, .54, 1.01]], style: { flashesPerRound: .64, utilityDamage: 6.1 } },
-    { nickname: "Tetris99", elo: 2401, kd: 1.38, adr: 97, day: .31, maps: [[501, .59, 1.42], [120, .5, 1.3], [230, .54, 1.36], [33, .42, 1.19], [309, .61, 1.45], [64, .48, 1.27], [142, .57, 1.4]], style: { entryRate: .22 } },
+    { nickname: "moroz", country: "ua", elo: 2314, kd: 1.21, adr: 84, day: -0.22, maps: [[412, .56, 1.24], [201, .52, 1.17], [88, .44, 1.02], [140, .58, 1.31], [36, .47, .98], [95, .55, 1.2], [58, .43, 1.05]], style: { sniperRate: .41, entryRate: .15 } },
+    { nickname: "kava_na_b", country: "ua", elo: 2087, kd: 1.04, adr: 78, day: .14, maps: [[260, .53, 1.08], [344, .55, 1.12], [150, .51, 1.01], [62, .45, .94], [118, .5, 1.03], [71, .58, 1.1], [83, .46, .97]], style: { entryRate: .28, flashesPerRound: .33 } },
+    { nickname: "sova", country: "pl", elo: 2190, kd: .97, adr: 74, day: .05, maps: [[180, .48, .95], [97, .46, .92], [390, .57, 1.06], [201, .52, .99], [44, .5, .96], [120, .47, .93], [77, .54, 1.01]], style: { flashesPerRound: .64, utilityDamage: 6.1 } },
+    { nickname: "Tetris99", country: "de", elo: 2401, kd: 1.38, adr: 97, day: .31, maps: [[501, .59, 1.42], [120, .5, 1.3], [230, .54, 1.36], [33, .42, 1.19], [309, .61, 1.45], [64, .48, 1.27], [142, .57, 1.4]], style: { entryRate: .22 } },
   ].map((p, i) => {
     const block = (matches, winRate, kd) => ({
       matches, wins: Math.round(matches * winRate), winRate, kd, kr: .72, kills: 17, adr: p.adr, hs: 48, entryRate: .2, entrySuccess: .52, sniperRate: .05, flashesPerRound: .3,
@@ -31,7 +31,7 @@
     const maps = Object.fromEntries(POOL.map((m, k) => [m.id, block(...p.maps[k])]));
     const matches = p.maps.reduce((a, [n]) => a + n, 0);
     const wins = p.maps.reduce((a, [n, w]) => a + n * w, 0);
-    return { player: { nickname: p.nickname, elo: p.elo, level: 10, steamId: "0" }, stats: { overall: block(matches, wins / matches, p.kd), maps }, rows, ratings, back: false };
+    return { country: p.country, player: { nickname: p.nickname, elo: p.elo, level: 10, steamId: "0" }, stats: { overall: block(matches, wins / matches, p.kd), maps }, rows, ratings, back: false };
   });
 
   const teams = [PLAYERS.slice(0, 2), PLAYERS.slice(2)].map((t) => t.map((x) => x.stats));
@@ -47,8 +47,9 @@
   const plates = PLAYERS.map((p) => {
     const host = ui.host("p");
     host.dataset.joined = "";
-    const card = h("div", { class: "card" }, h("i", { "aria-hidden": "true" }, p.player.nickname[0].toUpperCase()), h("span", {}, p.player.nickname), h("span", {}, String(p.player.elo)));
-    return { p, card, host, node: h("div", {}, card, host) };
+    const flag = ui.host("flag");
+    const card = h("div", { class: "card" }, h("i", { "aria-hidden": "true" }, p.player.nickname[0].toUpperCase()), h("span", {}, p.player.nickname, flag), h("span", {}, String(p.player.elo)));
+    return { p, card, host, flag, node: h("div", {}, card, host) };
   });
   const chart = ui.host("radar");
   const odds = POOL.map((m) => ({ ...m, ours: true, vetoes: 12, win: core.winChance(.52, teams[0], teams[1], m.id), ban: veto.faction2[m.id], played: veto.played[m.id] }));
@@ -73,7 +74,12 @@
     ui.theme(chart, settings.colors, { surface: "#121212", edge: "#2c2a33" });
     ui.paint(chart, ui.radar(odds, settings, { ours: true, onHover: (id) => ((map = id), draw()) }));
   }
-  const start = (lang) => ((settings.language = lang), drawChart(), draw());
+  function start(lang) {
+    settings.language = lang;
+    drawChart();
+    for (const { p, flag } of plates) ui.paint(flag, ui.flag(p.country, lang));
+    draw();
+  }
   addEventListener("lang", (e) => start(e.detail));
   start(document.documentElement.lang);
 

@@ -39,7 +39,7 @@
     <p class="lead" data-t="lead">HeadsUp is a free browser extension for FACEIT CS2. It adds each player's form, role and map record to the match room, and estimates which maps will get banned and which ones you can win.</p>
     <div class="buttons">
       <a class="button main" href="https://chromewebstore.google.com/detail/idnadlphdliipffmoofgmcommhoaangg" data-t="chrome">Get it for Chrome</a>
-      <a class="button" href="#install"><span data-t="firefox">Get it for Firefox</span> <small data-t="review">in review</small></a>
+      <a class="button" href="https://addons.mozilla.org/firefox/addon/headsup-cs2-stats-for-faceit/" data-t="firefox">Get it for Firefox</a>
       <a class="button plain" href="https://github.com/w133y/headsup" data-t="source">Source on GitHub</a>
     </div>
   </section>
@@ -63,7 +63,7 @@
   <section class="wrap features">
     <h2 data-t="whyTitle">What it adds to the room</h2>
     <dl>
-      <div><dt data-t="f1">Stats for all ten players</dt><dd data-t="f1d">Recent K/D, ADR and win rate, plus FACEIT's own rating and Round Swing. You choose which numbers show and in what order. The rest can go on the back of the panel.</dd></div>
+      <div><dt data-t="f1">Stats for all ten players</dt><dd data-t="f1d">Recent K/D, ADR and win rate, plus FACEIT's own rating and Round Swing. You choose which numbers show and in what order. The rest can go on the back of the panel. A country flag follows each nickname.</dd></div>
       <div><dt data-t="f2">Roles with a reason</dt><dd data-t="f2d">Sniper, Opener, Support, Lurker, Baiter, Star player or Rifler. Hover the badge to see why, for example “41% of kills with sniper rifles”.</dd></div>
       <div><dt data-t="f3">Ban and win odds for each map</dt><dd data-t="f3d">During the veto one chart shows the whole map pool. Ban odds come from the captains' past vetoes. Win odds start from FACEIT's own prediction and shift with how both teams do on that map.</dd></div>
       <div><dt data-t="f4">Today's form</dt><dd data-t="f4d">A bar at the bottom compares a player's rating today with their usual level. If your sniper is 24% below normal tonight, you'll see it before the map is picked.</dd></div>
@@ -87,7 +87,7 @@
       <h2 data-t="installTitle">Install</h2>
       <div class="buttons">
         <a class="button main" href="https://chromewebstore.google.com/detail/idnadlphdliipffmoofgmcommhoaangg">Chrome Web Store</a>
-        <a class="button" href="#manual">Firefox Add-ons <small data-t="review">in review</small></a>
+        <a class="button" href="https://addons.mozilla.org/firefox/addon/headsup-cs2-stats-for-faceit/">Firefox Add-ons</a>
       </div>
       <div id="manual" class="manual">
         <div>
@@ -121,6 +121,7 @@
 <script src="ext/core.js"></script>
 <script src="ext/metrics.js"></script>
 <script src="ext/settings.js"></script>
+<script src="ext/flags.js"></script>
 <script src="ext/ui.js"></script>
 <script src="lang.js"></script>
 <script src="demo.js"></script>

@@ -10,6 +10,7 @@
 <script src="../extension/src/core.js"></script>
 <script src="../extension/src/metrics.js"></script>
 <script src="../extension/src/settings.js"></script>
+<script src="../extension/src/flags.js"></script>
 <script src="../extension/src/ui.js"></script>
 <script>
   // Вигадані гравці: по одному на кожну роль і кожен стан плашки
@@ -27,7 +28,7 @@
   const POOL = ["Mirage", "Dust2", "Inferno", "Ancient", "Nuke", "Anubis", "Overpass"].map((name) => ({ id: "de_" + name.toLowerCase(), name }));
   const all = [
     ["Снайпер", make({ sniperRate: 0.41 }), uk],
-    ["Старплеєр і Опенер", make({ kd: 1.4, adr: 98, entryRate: 0.27 }), uk],
+    ["Зірка і Опенер", make({ kd: 1.4, adr: 98, entryRate: 0.27 }), uk],
     ["Усі п'ять кольорів", make({ kd: 1.4, adr: 98 }, { form: { matches: 30, kd: 1.41, kr: 0.88, kills: 20.6, adr: 80, hs: 44, winRate: 0.45, eloDelta: -110, streak: 5, last: [[true, 1.6], [true, 1.3], [true, 1.5], [true, 1.1], [true, 1.2]].map(([win, rating]) => ({ win, rating })) },
       impact: { matches: 30, rating: 1.27, swing: -0.02 } }), { ...uk, metrics: ["formRating", "formKd", "formAdr", "formWinRate", "swing", "formLast", ...PRESETS.standard.filter((x) => FCS.metricById[x].group !== "form")] }],
     ["Сапорт", make({ flashesPerRound: 0.62 }, { today: { matches: 5, sinceMidnight: true, change: -0.22 } }), uk],

@@ -20,6 +20,7 @@ Other things it shows:
 • a chart of approximate win and ban odds for every map during the veto
 • every player's record on a map when you hover that map
 • what any number means when you hover it
+• the flag of each player's country after the nickname
 • how a player is doing today compared with their usual level
 
 You can reorder or hide any stat, pick a colour theme and move your settings between browsers with a file. The interface is in English and Ukrainian.
@@ -30,22 +31,23 @@ Please read this first: FACEIT's terms (34.2 and 36.1) forbid automated data col
 
 ## Опис (UK)
 
-HeadsUp додає статистику в матч-рум FACEIT CS2.
+HeadsUp додає статистику прямо в кімнату матчу FACEIT CS2.
 
-Під кожним гравцем видно числа, які ти вибираєш сам: K/D, ADR і вінрейт за останні матчі, рейтинг FACEIT, Round Swing, дуелі, клатчі й гранати. Клік по плашці перевертає її, на звороті ще більше чисел і таблиця карт гравця.
+Під кожним гравцем видно числа, які ти вибираєш сам: K/D, ADR і вінрейт за останні матчі, рейтинг FACEIT, Round Swing, дуелі, клатчі й гранати. Клік по картці гравця перевертає її: на звороті ще більше чисел і таблиця його карт.
 
 Що ще є:
 • роль, наприклад Снайпер, Опенер чи Сапорт, із поясненням при наведенні
-• діаграма з приблизним шансом виграшу і бану на кожній карті під час вето
-• статистика всіх гравців на карті, на яку ти навів
-• пояснення будь-якого числа при наведенні
-• як гравець грає сьогодні порівняно зі своїм звичним рівнем
+• діаграма з приблизними шансами перемоги й бану на всіх картах під час вето
+• статистика всіх гравців на карті, на яку наведено курсор
+• коротке пояснення будь-якого числа при наведенні
+• прапор країни після ніка кожного гравця
+• форма за сьогодні порівняно зі звичним рівнем гравця
 
-Будь-який показник можна переставити або сховати, вибрати кольорову тему і перенести налаштування в інший браузер файлом. Інтерфейс українською та англійською.
+Будь-який показник можна переставити або сховати. Є кольорові теми, а налаштування можна перенести в інший браузер файлом. Інтерфейс українською та англійською.
 
-Ключ API не потрібен, власного сервера немає. Дані Leetify і CSWatch спочатку вимкнені. Якщо їх увімкнути, ці сервіси отримають SteamID гравців кімнати.
+Ключ API не потрібен, власного сервера в HeadsUp немає. Дані Leetify і CSWatch спочатку вимкнені. Якщо їх увімкнути, ці сервіси отримають SteamID гравців кімнати.
 
-Прочитай перед встановленням: умови FACEIT (п. 34.2 і 36.1) забороняють автоматичний збір даних. HeadsUp запитує дані лише для відкритої кімнати, але це все одно можуть вважати порушенням, і FACEIT має право обмежити акаунт. Шанси і ролі приблизні. HeadsUp не пов'язаний із FACEIT.
+Прочитай перед встановленням: умови FACEIT (п. 34.2 і 36.1) забороняють автоматичний збір даних. HeadsUp запитує дані лише для відкритої кімнати, але це все одно можуть вважати порушенням, і FACEIT має право обмежити акаунт. Шанси й ролі приблизні. HeadsUp не пов'язаний із FACEIT.
 
 ## Chrome privacy tab
 
@@ -59,7 +61,7 @@ Optional host permissions (Leetify, CSWatch): Requested only when the user turns
 
 Remote code: no.
 
-Data usage: website content (player names, match and SteamIDs from the open match room) and, if the user adds a Leetify key, authentication information. No data is sold or used for unrelated purposes.
+Data usage: website content (player names, countries, match and SteamIDs from the open match room) and, if the user adds a Leetify key, authentication information. No data is sold or used for unrelated purposes.
 
 ## Notes for Firefox reviewers
 

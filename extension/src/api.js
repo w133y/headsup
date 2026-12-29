@@ -37,14 +37,17 @@
   const refused = new Map(); // розділ -> час, до якого мовчимо
   const failure = (status) => Object.assign(new Error("FACEIT " + status), { status });
 
-  async function request(path) {
+  // body: дані для POST. Без нього це звичайний GET.
+  async function request(path, body) {
     const section = path.split("/")[1];
     for (let attempt = 0; ; attempt += 1) {
       if (refused.get(section) > Date.now()) throw failure(403);
       if (section === "statistics") await sleep(Math.max(0, pausedUntil - Date.now()));
       let res;
       try {
-        res = await fetch(location.origin + "/api" + path, { headers: { Accept: "application/json" } });
+        res = await fetch(location.origin + "/api" + path, body
+          ? { method: "POST", headers: { Accept: "application/json", "Content-Type": "application/json" }, body: JSON.stringify(body) }
+          : { headers: { Accept: "application/json" } });
       } catch (e) {
         if (attempt >= 2) throw e;
         await sleep(2 ** attempt * 2000); // обрив з'єднання: пробуємо ще
@@ -145,6 +148,9 @@
       return result;
     },
     liveVeto: async (matchId) => parseVeto(await get(`/democracy/v1/match/${id(matchId)}/history`, 4000)),
+    // Країни всіх гравців одним запитом: { id гравця: "ua" }.
+    countries: async (ids) =>
+      Object.fromEntries(Object.values((await enqueue(() => request("/user-summary/v2/list", { ids })))?.payload || {}).map((x) => [x.id, x.country])),
     me: async () => (await get("/users/v1/sessions/me", 30 * MINUTE))?.payload?.id || null,
 
     // Минулі вето капітана. Завершені матчі не змінюються, тож зберігаємо їх локально.

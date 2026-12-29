@@ -13,14 +13,18 @@
     colorblind: { ...COLORS, bad: "#ff8a3d", low: "#e3c6a8", good: "#8cc8ff", top: "#ffe94d", accent: "#8cc8ff" },
   };
 
+  // Українською, якщо нею відкрито FACEIT або вона є серед мов браузера.
+  const ukrainian = location.pathname.startsWith("/uk/") || (navigator.languages || []).some((x) => /^uk\b/i.test(x));
+
   const DEFAULTS = {
-    language: (navigator.language || "").toLowerCase().startsWith("uk") ? "uk" : "en",
+    language: ukrainian ? "uk" : "en",
     metrics: FCS.PRESETS.standard,
     back: FCS.backOf(FCS.PRESETS.standard),
     groups: FCS.GROUPS,
     flip: true,
     backMaps: true,
     sample: 30,
+    flags: true,
     roles: true,
     mapHover: true,
     winChance: true,

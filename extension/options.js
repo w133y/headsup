@@ -7,25 +7,25 @@
   const ORIGINS = { leetify: "https://api-public.cs-prod.leetify.com/*", cswatch: "https://cswatch.gg/*" };
   const T = {
     uk: {
-      language: "Мова", sample: "Скільки останніх матчів брати", preview: "Як це виглядатиме", view: "Вигляд", chosen: "Показники",
-      chosenHint: "Перетягуй рядки, щоб змінити порядок. × ховає показник, + повертає, ⇄ переносить з іншого боку. Стрілки біля назви групи переставляють усю групу.",
-      blocks: "Блоки", services: "Додаткові джерела", saveKey: "Зберегти ключ", accuracy: "Точність прогнозів", about: "Важливо знати",
-      minimum: "Спрощена", standard: "Стандартна", all: "Розширена", minimumHint: "Головні числа, решта на звороті", standardHint: "Плюс дуелі та гранати", allHint: "Майже все на лицьовому боці",
-      front: "Лицьовий бік", back: "Зворотний бік", flip: "Клік по плашці перевертає її", backMaps: "Таблиця карт на зворотному боці", move: "Перенести сюди",
-      up: "Вище", down: "Нижче", remove: "Сховати", add: "Показати", main: "Головні числа", none: "На цьому боці нічого немає",
-      transfer: "Перенести налаштування", export: "Експорт у файл", import: "Імпорт із файлу", reset: "Скинути", transferHint: "Файл можна відкрити в іншому браузері або дати другу. Ключа Leetify в ньому немає.",
-      imported: "Налаштування імпортовано", importedOff: "Налаштування імпортовано. Leetify і CSWatch увімкни вручну: браузер має спитати твій дозвіл.", badFile: "Це не файл налаштувань цього розширення. Нічого не змінено.",
-      resetDone: "Повернуто типові налаштування", modeDone: "Вигляд змінено", undo: "Скасувати", site: "Сайт", author: "Підтримати проєкт", ukraine: "Підтримати Україну",
-      tones: { bad: "слабко", low: "нижче середнього", avg: "звичайно", good: "добре", top: "топ" }, colors: "Кольори", colorsHint: "Фон завжди стає темним відтінком вибраного кольору, щоб ніки гравців читалися. Кольори потрапляють у файл експорту.",
-      themes: { faceit: "Як на FACEIT", pink: "Рожева", violet: "Фіолетова", ocean: "Морська", colorblind: "Без червоного й зеленого" }, accent: "Акцент і рамка", tint: "Фон", formLast: "Останні 5 матчів лініями", promo: "Реклама партнера",
-      roles: "Роль гравця", mapHover: "При наведенні на карту показувати статистику гравців на ній", today: "Шкала перфомансу за сьогодні", winChance: "Шанс виграшу на карті", banChance: "Шанс бану карти", links: "Посилання на позиції та Faceit Analyser",
-      cswatchOn: "CSWatch: оцінка довіри до акаунта і бани", cswatchHint: "CSWatch отримає SteamID гравців кімнати. Оцінка приблизна і не доводить, що людина читер чи смурф.",
-      leetifyOn: "Leetify: Aim, Utility, рейтинг за CT і T", leetifyHint: "Потрібен твій безкоштовний ключ Leetify. Він зберігається лише в цьому браузері. Дані є тільки для гравців, зареєстрованих у Leetify.",
+      language: "Мова", sample: "Скільки останніх матчів враховувати", preview: "Попередній перегляд", view: "Вигляд", chosen: "Показники",
+      chosenHint: "Перетягуй рядки, щоб змінити порядок. × ховає показник, + повертає його, ⇄ переносить з іншого боку. Стрілки біля назви групи пересувають усю групу.",
+      blocks: "Що показувати", services: "Додаткові джерела", saveKey: "Зберегти ключ", accuracy: "Точність прогнозів", about: "Важливо знати",
+      minimum: "Простий", standard: "Стандартний", all: "Розширений", minimumHint: "Головні числа, решта на звороті", standardHint: "Ще й дуелі та гранати", allHint: "Майже все на лицьовому боці",
+      front: "Лицьовий бік", back: "Зворотний бік", flip: "Клік по картці гравця перевертає її", backMaps: "Таблиця карт на зворотному боці", move: "Перенести сюди",
+      up: "Вище", down: "Нижче", remove: "Сховати", add: "Показати", main: "Головні числа", none: "На цьому боці поки нічого немає",
+      transfer: "Перенесення налаштувань", export: "Експорт у файл", import: "Імпорт із файлу", reset: "Скинути", transferHint: "Файл можна відкрити в іншому браузері або дати другові. Ключа Leetify в ньому немає.",
+      imported: "Налаштування імпортовано", importedOff: "Налаштування імпортовано. Leetify і CSWatch увімкни вручну: браузер має попросити твій дозвіл.", badFile: "Це не файл налаштувань HeadsUp. Нічого не змінено.",
+      resetDone: "Відновлено типові налаштування", modeDone: "Вигляд змінено", undo: "Скасувати", site: "Сайт", author: "Підтримати проєкт", ukraine: "Підтримати Україну",
+      tones: { bad: "слабко", low: "нижче середнього", avg: "середньо", good: "добре", top: "топ" }, colors: "Кольори", colorsHint: "Фон завжди стає темним відтінком вибраного кольору, щоб ніки було легко читати. Кольори теж потрапляють у файл експорту.",
+      themes: { faceit: "Як на FACEIT", pink: "Рожева", violet: "Фіолетова", ocean: "Морська", colorblind: "Без червоного й зеленого" }, accent: "Акцент і рамка", tint: "Фон", formLast: "Останні 5 матчів стовпчиками", promo: "Реклама партнера",
+      roles: "Роль гравця", flags: "Прапор країни після ніка", mapHover: "Статистика гравців на карті, на яку наведено курсор", today: "Форма за сьогодні", winChance: "Шанс перемоги на картах", banChance: "Шанс бану карт", links: "Посилання на FaceitScout і Faceit Analyser",
+      cswatchOn: "CSWatch: оцінка довіри до акаунта й бани", cswatchHint: "CSWatch отримає SteamID гравців кімнати. Оцінка приблизна й не доводить, що гравець – читер чи смурф.",
+      leetifyOn: "Leetify: Aim, Utility, рейтинг за CT і T", leetifyHint: "Потрібен твій безкоштовний ключ Leetify. Він зберігається лише в цьому браузері. Дані є тільки про гравців, зареєстрованих у Leetify.",
       saved: "Збережено", cleared: "Ключ видалено", noKey: "Ключа ще немає", hasKey: "Ключ збережено",
-      noLog: "Прогнозів із відомим результатом ще немає. Результат записується, коли матч-рум відкрито після завершення матчу.",
-      log: (b) => `Матчів: ${b.count}. Похибка прогнозу: ${b.final.toFixed(3)}, похибка самого FACEIT: ${b.base.toFixed(3)}. Менше означає точніше; 0.250 дає вгадування навмання.`,
-      risk: "Умови FACEIT забороняють автоматичний збір даних із сайту. Розширення запитує дані лише для відкритої кімнати, але формально це може бути порушенням, і FACEIT має право обмежити акаунт.",
-      privacy: "Власного сервера немає. Розширення не читає твого пароля чи токена FACEIT і нікуди не надсилає статистику. Не пов'язане з FACEIT.",
+      noLog: "Поки немає прогнозів із відомим результатом. Результат записується, якщо кімната матчу відкрита після його завершення.",
+      log: (b) => `Матчів: ${b.count}. Похибка прогнозу HeadsUp: ${b.final.toFixed(3)}, прогнозу FACEIT: ${b.base.toFixed(3)}. Що менше, то точніше; якщо вгадувати навмання, вийде 0.250.`,
+      risk: "Умови FACEIT забороняють автоматичний збір даних із сайту. Розширення запитує дані лише для відкритої кімнати, але формально це все одно може бути порушенням, і FACEIT має право обмежити акаунт.",
+      privacy: "Розширення не має власного сервера, не читає твого пароля чи токена FACEIT і нікуди не надсилає статистику. З FACEIT воно не пов'язане.",
     },
     en: {
       language: "Language", sample: "Recent matches to use", preview: "Preview", view: "View", chosen: "Stats",
@@ -39,7 +39,7 @@
       resetDone: "Default settings restored", modeDone: "View changed", undo: "Undo", site: "Website", author: "Support the project", ukraine: "Support Ukraine",
       tones: { bad: "weak", low: "below average", avg: "average", good: "good", top: "top" }, colors: "Colours", colorsHint: "The background always becomes a dark shade of the colour you pick, so that nicknames stay readable. Colours are included in the export file.",
       themes: { faceit: "FACEIT", pink: "Pink", violet: "Violet", ocean: "Ocean", colorblind: "No red and green" }, accent: "Accent and outline", tint: "Background", formLast: "Last 5 matches as bars", promo: "Partner ad",
-      roles: "Player role", mapHover: "Hovering a map switches players to their stats on it", today: "Performance scale for today", winChance: "Map win chance", banChance: "Map ban chance", links: "Links to positions and Faceit Analyser",
+      roles: "Player role", flags: "Country flag after the nickname", mapHover: "Hovering a map switches players to their stats on it", today: "Performance scale for today", winChance: "Map win chance", banChance: "Map ban chance", links: "Links to positions and Faceit Analyser",
       cswatchOn: "CSWatch: account trust score and bans", cswatchHint: "CSWatch receives the SteamIDs of players in the room. The score is an estimate and proves nothing about cheating or smurfing.",
       leetifyOn: "Leetify: aim, utility, CT and T rating", leetifyHint: "Needs your own free Leetify key. It is stored only in this browser. Data exists only for players registered with Leetify.",
       saved: "Saved", cleared: "Key removed", noKey: "No key yet", hasKey: "Key saved",
@@ -183,14 +183,16 @@
   function preview() {
     const plate = ui.host("preview");
     plate.dataset.joined = "";
-    const flip = () => ui.turn($("preview").querySelector(".fcs-host"), () => ((side = side === "back" ? "metrics" : "back"), draw()));
+    const flip = () => ui.turn($("preview").querySelector(":scope > .fcs-host"), () => ((side = side === "back" ? "metrics" : "back"), draw()));
     ui.paint(plate, ui.strip({ ...sampleContext(), back: side === "back", flip: s.flip ? flip : null }, s));
     const map = ui.host("preview-map");
     map.style.setProperty("--web", "310px");
     const odds = ODDS.map((m) => (s.banChance ? m : { ...m, ban: null, played: null }));
     const forecast = s.winChance ? ui.radar(odds, s, { ours: true }) : ui.mapLine({ ...odds[0], win: null }, s);
     ui.paint(map, ...(forecast ? [forecast] : []));
-    const nodes = [h("div", { class: "card" }, h("i"), h("span", {}, "player"), h("span", {}, "2140")), plate, map];
+    const flag = ui.host("flag");
+    if (s.flags) ui.paint(flag, ui.flag("ua", s.language));
+    const nodes = [h("div", { class: "card" }, h("i"), h("span", {}, "player", flag), h("span", {}, "2140")), plate, map];
     const partner = s.promo && FCS.activePartner(null);
     if (partner) {
       const ad = ui.host("preview-promo");
@@ -199,7 +201,7 @@
     }
     for (const x of nodes.slice(1)) ui.theme(x, s.colors, x === plate ? { surface: "#121212", edge: "#242424" } : null);
     paintPage();
-    const old = $("preview").querySelector(".fcs-host");
+    const old = $("preview").querySelector(":scope > .fcs-host");
     if (old) { // плашку лишаємо ту саму, щоб переворот не обірвався
       old.shadowRoot.querySelector(".strip").replaceWith(plate.shadowRoot.querySelector(".strip"));
       old.style.cssText = plate.style.cssText;
@@ -269,7 +271,7 @@
     }));
     $("groups").replaceChildren(...["form", ...s.groups].filter((g) => s[g] !== false).map(group));
 
-    const flags = ["roles", "today", "mapHover", "winChance", "banChance", "links", "flip", ...(s.flip ? ["backMaps"] : []), ...(FCS.activePartner(null) ? ["promo"] : [])];
+    const flags = ["flags", "roles", "today", "mapHover", "winChance", "banChance", "links", "flip", ...(s.flip ? ["backMaps"] : []), ...(FCS.activePartner(null) ? ["promo"] : [])];
     $("toggles").replaceChildren(
       toggle(t.formLast, s.metrics.includes("formLast"), (on) => (s.metrics = on ? [...s.metrics, "formLast"] : s.metrics.filter((x) => x !== "formLast"))),
       ...flags.map((key) => toggle(t[key], s[key], (on) => (s[key] = on))));

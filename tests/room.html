@@ -38,6 +38,7 @@
 <script src="/extension/src/metrics.js"></script>
 <script src="/extension/src/settings.js"></script>
 <script src="/extension/src/api.js"></script>
+<script src="/extension/src/flags.js"></script>
 <script src="/extension/src/ui.js"></script>
 <script>
   // Вигаданий партнер і лічильник перемальовувань
@@ -106,7 +107,7 @@
         const at = chart.querySelector(".shape.us").getAttribute("points").split(" ").map((x) => Math.hypot(...x.split(",").map(Number)));
         const win = tiles.map((x) => Number(x.textContent.match(/(\d+)%/)?.[1]));
         check("форма діаграми відповідає шансам", win.every((w, i) => Number.isNaN(w) || Math.abs(at[i] - (50 + (w - 50) * 5)) <= 3), at.map(Math.round) + " / " + win);
-        const played = tiles.map((h) => Number(h.textContent.match(/(?:гра|play) (\d+)%/)?.[1] || 0));
+        const played = tiles.map((h) => Number(h.textContent.match(/(?:випаде|play) (\d+)%/)?.[1] || 0));
         check("шанси зіграти карту в сумі 100%", Math.abs(played.reduce((a, b) => a + b, 0) - 100) <= 3, played.join());
         const ban = Object.fromEntries(tiles.map((h) => [h.dataset.map, Number(h.textContent.match(/(?:бан|ban) (\d+)%/)?.[1] || 0)]));
         check("Dust2 найімовірніший бан суперника", ban.de_dust2 === Math.max(...Object.values(ban)), JSON.stringify(ban));
@@ -116,8 +117,11 @@
         const card1 = prefOf("Ancient");
         card1.dispatchEvent(new MouseEvent("mouseenter"));
         check("наведення: плашки показують карту", strips.every((h) => text(h).includes("Ancient: ")), text(strips[0]));
+        const moving = strips.map((h) => h.shadowRoot.getAnimations().filter((a) => a.effect.getComputedTiming().duration === 240).length);
+        check("наведення: змінені числа проявляються плавно", moving.every((n) => n > 3), moving.join());
         check("наведення: карту виділено на діаграмі", [...chart.querySelectorAll(".here")].map((x) => x.dataset.map).join() === "de_ancient");
-        await wait(250); // рамка змінює колір плавно
+        await wait(450); // рамка змінює колір плавно
+        check("плавність закінчується", strips.every((h) => !h.shadowRoot.getAnimations().some((a) => a.effect.getComputedTiming().duration === 240)));
         check("наведення: рамка навколо всього блока", seams().every(Boolean) && getComputedStyle(cardOf(strips[0])).borderTopColor === "rgb(255, 106, 31)", seams().join() + getComputedStyle(cardOf(strips[0])).borderTopColor);
         check("наведення: числа змінилися", strips.every((h, i) => text(h) !== before[i]));
         check("наведення: висота плашки та сама", strips[0].offsetHeight === height, height + " -> " + strips[0].offsetHeight);
@@ -125,13 +129,13 @@
         check("наведення: видно, зі скількох матчів рейтинг", strips.every((h) => /(Рейтинг|Rating) \(10\)/.test(text(h))), text(strips[0]));
         check("наведення: підписи не обрізані", strips.every((h) => [...h.shadowRoot.querySelectorAll(".label, .sub")].every((x) => x.scrollWidth <= x.clientWidth)));
         card1.dispatchEvent(new MouseEvent("mouseleave"));
-        await wait(400);
+        await wait(600);
         check("після наведення рамка знову звичайна", seams().every(Boolean) && getComputedStyle(cardOf(strips[0])).borderTopColor === "rgb(36, 36, 36)");
         check("після наведення повернулися попередні числа", strips.every((h, i) => text(h) === before[i]));
         tile("de_inferno").dispatchEvent(new MouseEvent("mouseenter"));
         check("наведення на діаграмі працює так само", strips.every((h) => text(h).includes("Inferno: ")) && tile("de_inferno").matches(".here"), text(strips[0]));
         tile("de_inferno").dispatchEvent(new MouseEvent("mouseleave"));
-        await wait(400);
+        await wait(600);
         check("і так само відпускає", strips.every((h, i) => text(h) === before[i]) && !chart.querySelector(".here"));
         await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, winChance: false } }); await wait(300);
         check("без шансу виграшу замість діаграми рядки", hosts("radar").length === 0 && hosts("m:").length === 7 && hosts("m:").filter((h) => /%/.test(text(h))).length === 5, hosts("m:").map(text).join("|"));
@@ -140,6 +144,17 @@
       } else {
         check("підпис на вибраній карті", ml.length === 1 && !hosts("radar").length && /%/.test(text(ml[0])), ml.length + " " + (ml[0] && text(ml[0])));
       }
+      // Прапори: після ніка, у тому ж рядку, з назвою країни
+      const flagOf = (i) => [...document.querySelectorAll(".nick")][i].querySelector(".fcs-host")?.shadowRoot.querySelector("canvas");
+      const names = NICKS.map((_, i) => flagOf(i)?.dataset.tip);
+      check("прапори після ніків, без країни прапора немає", /^(Україна|Ukraine)$/.test(names[0]) && /^(Польща|Poland)$/.test(names[1]) && names.filter(Boolean).length === 8 && !names[7] && !names[8], names.join());
+      check("прапор справді намальовано", (() => { const x = flagOf(0).getContext("2d"), top = x.getImageData(18, 5, 1, 1).data, low = x.getImageData(18, 20, 1, 1).data; return top[2] > 120 && top[0] < 80 && low[0] > 200 && low[2] < 90; })());
+      check("прапор в одному рядку з ніком", (() => { const a = flagOf(0).getBoundingClientRect(), r = document.createRange(); r.selectNodeContents([...document.querySelectorAll(".nick")][0].firstChild); const b = r.getBoundingClientRect(); return a.left >= b.right && a.left - b.right < 12 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4; })());
+      await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, flags: false } }); await wait(300);
+      check("прапори можна вимкнути", !NICKS.some((_, i) => flagOf(i)));
+      await chrome.storage.local.set({ settings: FCS.settings.DEFAULTS }); await wait(300);
+      check("і ввімкнути без нового запиту", NICKS.filter((_, i) => flagOf(i)).length === 8 && (await (await fetch("/hits")).json()).filter((x) => x.includes("user-summary")).length === 1);
+
       // Підказка: що означає число
       const cells = (h) => [...h.shadowRoot.querySelectorAll(".main > div, .group > span")];
       check("кожне число має пояснення", strips.every((h) => cells(h).every((x) => x.dataset.tip && x.dataset.text?.length > 15 && x.dataset.note)));
@@ -208,6 +223,7 @@
       col.replaceWith(fresh);
       await wait(600);
       check("після перемальовування рядки повернулися", hosts("p:").length === 10, hosts("p:").length);
+      check("після перемальовування прапори теж повернулися", [0, 1, 2, 3, 4].every((i) => flagOf(i)));
       check("після перемальовування знову один блок", seams().every(Boolean), seams().join());
       new MutationObserver((m) => (mutations += m.length)).observe(document.body, { childList: true, subtree: true });
       await wait(1500);

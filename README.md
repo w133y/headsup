@@ -13,6 +13,7 @@ In a match room it shows:
 - FACEIT's own rating and Round Swing, duels, clutches and grenades;
 - a chart of approximate win and ban odds for every map during the veto;
 - every player's record on a map when you hover it;
+- the flag of each player's country after the nickname;
 - what any number means when you hover it;
 - how a player is doing today compared with their usual level.
 
@@ -22,13 +23,15 @@ It needs no FACEIT API key and has no server of its own. The interface is in Eng
 
 **Chrome, Edge, Opera:** [Chrome Web Store](https://chromewebstore.google.com/detail/idnadlphdliipffmoofgmcommhoaangg).
 
-**The same browsers, by hand**
+**Firefox:** [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/headsup-cs2-stats-for-faceit/).
+
+**Chrome, Edge, Opera, by hand**
 
 1. [Download the ZIP](https://github.com/w133y/headsup/archive/refs/heads/main.zip) and unpack it.
 2. Open `chrome://extensions` (`edge://extensions` in Edge) and turn on Developer mode.
 3. Click "Load unpacked" and choose the `extension` folder.
 
-**Firefox 128 or newer, until the browser restarts**
+**Firefox 128 or newer, by hand, until the browser restarts**
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click "Load Temporary Add-on" and choose `extension/manifest.json`.
@@ -56,6 +59,7 @@ There is no build step and there are no dependencies. Code comments are in Ukrai
 | `extension/src/api.js` | FACEIT requests, queue, cache |
 | `extension/src/metrics.js` | List of stats and interface texts |
 | `extension/src/ui.js` | Drawing |
+| `extension/src/flags.js` | Country flags in one image |
 | `extension/src/content.js` | Finds the room on the page and keeps it updated |
 | `extension/src/background.js` | Leetify and CSWatch |
 | `extension/options.html`, `options.js` | Settings page |
@@ -70,3 +74,5 @@ Tests run in a browser:
 ## License
 
 [GPL-3.0](LICENSE). You may use, change and share the code. If you distribute a changed version, its source must be available under the same license.
+
+The flags come from [Twemoji](https://github.com/twitter/twemoji) (Twitter, Inc and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), scaled down.
