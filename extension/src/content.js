@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
   const FCS = root.FCS;
-  const { api, core, ui } = FCS;
+  const { api, core, ui, auto } = FCS;
 
   const ROOM = /\/cs2\/room\/(1-[0-9a-f-]{36})(?:[/?#]|$)/i;
   const LIVE = 5000; // під час вето
@@ -15,6 +15,7 @@
   let hoverTimer = null;
   let panel = null;
   let hiddenPromo = null; // id реклами, яку користувач сховав
+  let notes = {}; // нотатки користувача: id гравця -> { nick, text, t }
   let areas = []; // частини сторінки, у яких ми малюємо
   let pruned = false;
   const hovered = new WeakMap(); // картка карти -> id карти
@@ -141,8 +142,8 @@
     const entry = state.players.get(player.id);
     const jobs = [
       api.stats(player.id).then((v) => (entry.stats = v)),
-      // Капітану потрібна довша історія, щоб знайти його минулі вето.
-      api.rows(player.id, isCaptain && settings.banChance ? 100 : settings.sample).then((v) => (entry.rows = v)),
+      // Довша історія потрібна капітану, щоб знайти його минулі вето, і всім, щоб знайти спільні матчі.
+      api.rows(player.id, settings.together || (isCaptain && settings.banChance) ? 100 : settings.sample).then((v) => (entry.rows = v)),
     ];
     if (needsImpact()) {
       entry.impactLoading = true;
@@ -171,7 +172,8 @@
   function touch(state) {
     if (state !== room) return;
     state.version += 1;
-    schedule();
+    if (document.hidden) redraw(); // там таймери можуть спати, а автоматизація чекає на дані
+    else schedule();
   }
 
   const teamStats = (state, faction) => state.match[faction].players.map((p) => state.players.get(p.id)?.stats || null);
@@ -243,6 +245,31 @@
     await chrome.storage.local.set({ predictions: Object.fromEntries(recent) });
   }
 
+  // Твої останні матчі, з якими порівнюємо історію решти.
+  function loadMine(state) {
+    if (!settings.together || !state?.me || state.myRows) return;
+    state.myRows = [];
+    api.rows(state.me, 100).then((v) => {
+      state.myRows = v;
+      touch(state);
+    }, () => {});
+  }
+
+  async function saveNote(player, text) {
+    // Читаємо щойно перед записом: нотатку могли додати в іншій вкладці.
+    const { notes: saved = {} } = await chrome.storage.local.get("notes");
+    if (text) saved[player.id] = { nick: player.nickname, text: text.slice(0, ui.NOTE_SIZE), t: Date.now() };
+    else delete saved[player.id];
+    await chrome.storage.local.set({ notes: saved });
+  }
+
+  // Нові карти пулу запам'ятовуємо, щоб їх можна було поставити в порядок автовето.
+  async function rememberMaps(pool) {
+    const { maps = [] } = await chrome.storage.local.get("maps");
+    const fresh = pool.map((m) => m.name).filter((x) => ![...FCS.settings.MAPS, ...maps].includes(x));
+    if (fresh.length) await chrome.storage.local.set({ maps: [...maps, ...fresh] });
+  }
+
   function loadCountries(state) {
     if (!settings.flags || !state?.match || state.countries) return;
     state.countries = {};
@@ -254,7 +281,7 @@
 
   async function openRoom(matchId) {
     const state = {
-      matchId, match: null, players: new Map(), veto: [], maps: new Map(), mine: null, error: null,
+      matchId, match: null, players: new Map(), veto: [], maps: new Map(), me: null, myRows: null, mine: null, error: null, polledAt: 0,
       history: { faction1: [], faction2: [] }, version: 0, flipped: new Set(), openedAt: Date.now(), timer: null,
     };
     room = state;
@@ -265,12 +292,15 @@
     if (state !== room) return;
     if (!match || match.game !== "cs2") return touch(state);
     state.match = match;
+    state.me = me;
     for (const f of ["faction1", "faction2"]) {
       if (match[f].players.some((p) => p.id === me)) state.mine = f;
       for (const p of match[f].players) state.players.set(p.id, { player: p, stats: null, rows: null, loading: true });
     }
     touch(state);
     loadCountries(state);
+    loadMine(state);
+    rememberMaps(match.pool).catch(() => {});
     poll(state);
 
     await Promise.all(["faction1", "faction2"].flatMap((f) => match[f].players.map((p) => loadPlayer(state, p, p.id === match[f].captain))));
@@ -293,17 +323,22 @@
     }
   }
 
+  // Автопідключенню треба побачити сервер одразу, навіть якщо вкладку сховано.
+  const expecting = (state) => settings.autoConnect && Boolean(state.mine) && !["READY", "ONGOING", ...ENDED].includes(state.match.status);
+
   async function poll(state) {
     if (state !== room) return;
-    if (!document.hidden) {
+    state.polledAt = Date.now();
+    if (!document.hidden || expecting(state)) {
       try {
         const match = await api.match(state.matchId);
         if (state !== room) return;
-        const before = JSON.stringify([state.match.status, state.match.picked, state.veto.length]);
-        if (match) state.match = { ...state.match, status: match.status, picked: match.picked, winner: match.winner, pool: match.pool.length ? match.pool : state.match.pool };
+        const stage = () => JSON.stringify([state.match.status, state.match.picked, state.match.server, state.veto.length]);
+        const before = stage();
+        if (match) state.match = { ...state.match, status: match.status, picked: match.picked, winner: match.winner, server: match.server, pool: match.pool.length ? match.pool : state.match.pool };
         if (!state.match.picked && state.match.pool.length > 1 && !ENDED.includes(state.match.status))
           state.veto = await api.liveVeto(state.matchId).catch(() => state.veto);
-        if (before !== JSON.stringify([state.match.status, state.match.picked, state.veto.length])) {
+        if (before !== stage()) {
           touch(state);
           setTimeout(() => logPrediction(state).catch(() => {}), 1000);
         }
@@ -312,7 +347,26 @@
       }
     }
     if (state !== room || ENDED.includes(state.match.status)) return;
-    state.timer = setTimeout(() => poll(state), state.match.picked ? SLOW : LIVE);
+    clearTimeout(state.timer);
+    state.timer = setTimeout(() => poll(state), state.match.picked && !expecting(state) ? SLOW : LIVE);
+  }
+
+  // Сторінка змінилася, а таймери прихованої вкладки сплять: перевіряємо адресу і матч тут.
+  function wake() {
+    checkRoute();
+    if (room?.match && document.hidden && expecting(room) && Date.now() - room.polledAt > LIVE) poll(room);
+  }
+
+  // Що автоматизації треба знати про кімнату.
+  function tellAuto(state) {
+    const { id, status, server, pool } = state.match;
+    auto.room({
+      id, status, server, pool, mine: state.mine,
+      win(map) {
+        const p = state.maps.get(map)?.final1;
+        return p === undefined ? null : state.mine === "faction2" ? 1 - p : p;
+      },
+    });
   }
 
   // ---------- Малювання ----------
@@ -321,11 +375,12 @@
   const showsRadar = (state) => settings.winChance && !state.match.picked && state.match.pool.length > 2;
   const radar = (state, onHover) => ui.radar(state.match.pool.map((m) => ({ ...m, ...state.maps.get(m.id) })), settings, { ours: Boolean(state.mine), loading: !state.ready, onHover });
 
-  // Прапор стоїть одразу після ніка, у тому ж елементі.
+  // Прапор стоїть поруч із ніком, у тому ж елементі.
   function drawFlag(nick, country) {
     let host = nick.querySelector(":scope > .fcs-host");
     if (!settings.flags || !country) return host?.remove();
-    if (!host) nick.append((host = ui.host("flag")));
+    if (!host) host = ui.host("flag");
+    ui.placeFlag(nick, host, settings.flagPlace);
     render(host, country + settings.language, () => ui.flag(country, settings.language));
   }
 
@@ -344,6 +399,9 @@
       loading: e.loading, impactLoading: e.impactLoading, error: e.error,
       pickedMap: state.match.picked, mapName: state.match.pool.find((m) => m.id === hover?.map)?.name,
       today: e.loading ? null : core.today(e),
+      note: settings.notes ? notes[id]?.text : null,
+      onNote: settings.notes && id !== state.me ? (event) => ui.editNote(host || event.currentTarget, { nickname: e.player.nickname, value: notes[id]?.text, save: (text) => saveNote(e.player, text) }, settings) : null,
+      together: settings.together && id !== state.me ? core.together(state.myRows, e.rows, state.matchId) : null,
       ...core.view(e, settings.sample, hover?.map),
     };
   }
@@ -361,6 +419,7 @@
     if (state.mapsStamp !== stamp) {
       calcMaps(state);
       state.mapsStamp = stamp;
+      tellAuto(state);
     }
     areas = [];
     const pairs = []; // [блок гравця, плашка]
@@ -469,7 +528,12 @@
     render(panel, JSON.stringify([state.version, settings, onlyError]), () => {
       if (onlyError) return ui.h("div", { class: "panel" }, [401, 403].includes(state.error) ? t.login : `${t.error} (${state.error})`);
       const maps = showsRadar(state) ? [radar(state)] : state.match.pool.map((m) => [ui.h("div", { class: "name" }, m.name), ui.mapLine(state.maps.get(m.id), settings)]);
-      const players = [...state.players.values()].map((e) => [ui.h("div", { class: "name" }, e.player.nickname, settings.flags && ui.flag(state.countries?.[e.player.id], settings.language)), ui.strip(playerContext(state, e.player.id), settings)]);
+      const players = [...state.players.values()].map((e) => {
+        const name = ui.h("div", { class: "name" }, e.player.nickname);
+        const flag = settings.flags && ui.flag(state.countries?.[e.player.id], settings.language);
+        if (flag) ui.placeFlag(name, flag, settings.flagPlace);
+        return [name, ui.strip(playerContext(state, e.player.id), settings)];
+      });
       return ui.h("div", { class: "panel" }, maps.flat(), players.flat());
     });
   }
@@ -494,13 +558,14 @@
   // ---------- Запуск ----------
 
   let drawTimer = null;
+  function redraw() {
+    clearTimeout(drawTimer);
+    drawTimer = null;
+    draw();
+    observer.takeRecords(); // власні зміни не є приводом малювати знову
+  }
   function schedule() {
-    if (drawTimer) return;
-    drawTimer = setTimeout(() => {
-      drawTimer = null;
-      draw();
-      observer.takeRecords(); // власні зміни не є приводом малювати знову
-    }, 150);
+    drawTimer ||= setTimeout(redraw, 150);
   }
 
   // Сайт змінює сторінку постійно (реклама, чат, таймери). Реагуємо лише на зміни там, де малюємо.
@@ -518,6 +583,8 @@
     hover = null;
     panel = null;
     ui.hideTip();
+    ui.closeNote();
+    auto.room(null);
     document.querySelectorAll(".fcs-host").forEach(release);
   }
 
@@ -534,14 +601,20 @@
     // Мову сторінки FACEIT запам'ятовуємо, щоб і налаштування відкрилися нею.
     if (!(await chrome.storage.local.get("settings")).settings) await chrome.storage.local.set({ settings: { language: FCS.settings.DEFAULTS.language } });
     settings = await FCS.settings.load();
-    ({ hiddenPromo = null } = await chrome.storage.local.get("hiddenPromo"));
+    ({ hiddenPromo = null, notes = {} } = await chrome.storage.local.get(["hiddenPromo", "notes"]));
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local" || !changes.notes) return;
+      notes = changes.notes.newValue || {};
+      if (room) touch(room);
+    });
     FCS.settings.onChange((s) => {
       const before = needsImpact();
-      const reload = ["sample", "banChance", "leetify", "cswatch"].some((k) => s[k] !== settings[k]);
+      const reload = ["sample", "banChance", "together", "leetify", "cswatch"].some((k) => s[k] !== settings[k]);
       settings = s;
       if (reload || (needsImpact() && !before)) clear();
       checkRoute();
       loadCountries(room);
+      auto.update(s);
       schedule();
     });
     addEventListener("resize", () => room && schedule());
@@ -549,6 +622,7 @@
       checkRoute();
       if (room && !document.querySelector(".fcs-host")) schedule();
     }, 1000);
+    auto.start(settings, wake);
     checkRoute();
   }
 

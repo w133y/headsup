@@ -120,7 +120,15 @@
       pool: maps.map((x) => ({ id: x.guid, name: x.name })),
       picked: p.voting?.map?.pick?.[0] || (maps.length === 1 ? maps[0].guid : null),
       winner: winner === "faction1" || winner === "faction2" ? winner : null,
+      server: parseServer(p.clientCustom?.server),
     };
+  }
+
+  // Адреса сервера для підключення. Приймаємо лише звичайні адресу й порт, бо з них складається посилання.
+  function parseServer(raw) {
+    const ip = String(raw?.ip ?? "");
+    const port = Number(raw?.port);
+    return /^[a-z0-9.-]{4,253}$/i.test(ip) && port > 0 && port < 65536 ? `${ip}:${port}` : null;
   }
 
   const api = {
@@ -152,6 +160,42 @@
     countries: async (ids) =>
       Object.fromEntries(Object.values((await enqueue(() => request("/user-summary/v2/list", { ids })))?.payload || {}).map((x) => [x.id, x.country])),
     me: async () => (await get("/users/v1/sessions/me", 30 * MINUTE))?.payload?.id || null,
+
+    // Для автоматизації. Ці запити йдуть повз чергу: на прийняття матчу є лише 30 секунд.
+    // Матчі, у яких ти зараз береш участь: [{ id, state }].
+    active: async () => {
+      const lists = Object.values((await request(`/match/v1/matches/groupByState?userId=${id(await api.me())}`))?.payload || {});
+      return lists.flat().filter((x) => x?.id).map((x) => ({ id: x.id, state: x.state }));
+    },
+    // Чи FACEIT зарахував твоє прийняття: true, false або null, якщо він цього не каже.
+    checkedIn: async (matchId) => (await request(`/match/v2/match/${id(matchId)}`))?.payload?.checkIn?.checkedIn ?? null,
+    // Запрошення в групу, які чекають на відповідь: [{ id, from: { id, nickname } }].
+    async invites() {
+      const me = await api.me();
+      const list = (await request(`/lobby/v4/lobbies:searchByPendingMember?member_id=${id(me)}`))?.payload || [];
+      return list.flatMap((x) => {
+        const by = x.pending_players?.find((p) => p.id === me)?.invited_by_id;
+        const from = x.current_players?.find((p) => p.id === by);
+        return from?.nickname ? [{ id: x.id, from: { id: from.id, nickname: from.nickname } }] : [];
+      });
+    },
+    // Чи є в групі ще хтось, крім тебе.
+    inParty: async () =>
+      ((await request(`/lobby/v4/lobbies:searchByMember?member_id=${id(await api.me())}`))?.payload || []).some((x) => x.current_players?.length > 1),
+    isFriend: async (playerId) => {
+      const me = await api.me();
+      let cursor = "";
+      for (let page = 0; page < 10; page += 1) {
+        const { friends = [], next_cursor: next } = (await request(`/friends/v1/users/${id(me)}/friends?limit=100${cursor}`))?.payload || {};
+        if (friends.some((x) => x.id === playerId)) return true;
+        if (!next) break;
+        cursor = "&cursor=" + id(next);
+      }
+      return false;
+    },
+
+    // Посилання для встановленої програми, як-от faceitac://. Сторінка лишається на місці.
+    launch: (url) => (location.href = url),
 
     // Минулі вето капітана. Завершені матчі не змінюються, тож зберігаємо їх локально.
     async captainVetoes(playerId, rows, currentMatchId, limit = 8) {

@@ -18,11 +18,21 @@
     const chart = () => $("#preview").lastElementChild.shadowRoot;
     check("у перегляді є діаграма карт", chart().querySelectorAll(".tile").length === 7 && chart().querySelectorAll(".shape").length === 2);
     const flagBox = () => [...document.querySelectorAll("#toggles input")].find((x) => /Прапор/.test(x.parentElement.textContent));
-    const flag = () => $("#preview .card .fcs-host").shadowRoot.querySelector("canvas");
+    const flag = () => $("#preview .card .fcs-host")?.shadowRoot.querySelector("canvas");
     check("прапор спершу ввімкнено, у перегляді він є", flagBox().checked && flag()?.dataset.tip === "Україна");
     await click(flagBox());
     check("прапор можна вимкнути", !flag() && (await saved()).flags === false);
     await click(flagBox());
+    const place = () => $('[data-key="select:flagPlace"]');
+    const order = () => [...$("#preview .card span").childNodes].map((x) => (x.nodeType === 3 ? "нік" : "прапор")).join();
+    check("типово прапор після ніка", place().value === "after" && order() === "нік,прапор", order());
+    place().value = "before"; place().dispatchEvent(new Event("change", { bubbles: true })); await wait(30);
+    check("прапор можна поставити перед ніком", order() === "прапор,нік" && (await saved()).flagPlace === "before" && place().value === "before", order());
+    await click(flagBox());
+    check("без прапора вибору місця немає", !place());
+    await click(flagBox());
+    check("місце прапора запам'яталося", place().value === "before");
+    place().value = "after"; place().dispatchEvent(new Event("change", { bubbles: true })); await wait(30);
     const wins = () => [...document.querySelectorAll("#toggles input")].find((x) => /Шанс перемоги/.test(x.parentElement.textContent));
     await click(wins());
     check("без шансу виграшу діаграми немає", !chart().querySelector(".tile") && /Бан суперника/.test(chart().textContent));
@@ -102,6 +112,49 @@
     check("чужий файл нічого не змінює", JSON.stringify(await saved()) === mine && /Нічого не змінено/.test($("#notice").textContent), $("#notice").textContent);
     await load(JSON.stringify({ format: "faceit-stats-settings", settings: { cswatch: true, metrics: ["formKd", "trust"] } }));
     check("імпорт не вмикає джерело без дозволу", (await saved()).cswatch === false && !(await saved()).metrics.includes("trust") && /вручну/.test($("#notice").textContent), $("#notice").textContent);
+
+    // Автоматизація
+    const auto = () => $("#autoRows"), box = (word) => [...auto().querySelectorAll("input")].find((x) => word.test(x.parentElement.textContent));
+    const choose = async (k, v) => { const x = key("select:" + k); x.value = v; x.dispatchEvent(new Event("change")); await wait(30); };
+    const line = (k) => [...document.querySelectorAll(`[data-order="${k}"] li`)].map((x) => x.dataset.id);
+    check("автоматизацію вимкнено, попередження видно", [...auto().querySelectorAll("input")].length === 3 && ![...auto().querySelectorAll("input")].some((x) => x.checked) && [...auto().querySelectorAll("select")].every((x) => x.value === "off") && /забороняють/.test($("#auto .warn").textContent) && !$(".order"));
+    await click(box(/знайдений матч/));
+    check("автоприйняття вмикається, з'являється час на скасування", (await saved()).autoAccept && key("select:autoDelay").value === "3");
+    await choose("autoDelay", "10");
+    check("час зберігається числом", (await saved()).autoDelay === 10);
+    await choose("autoInvite", "friends");
+    check("запрошення від друзів", (await saved()).autoInvite === "friends");
+    await choose("autoMaps", "list");
+    check("з'явився список карт", line("mapOrder").length === FCS.settings.MAPS.length);
+    await click(key("down:mapOrder:Ancient"));
+    check("↓ міняє порядок карт", line("mapOrder").slice(0, 2).join() === "Anubis,Ancient" && (await saved()).mapOrder[0] === "Anubis", line("mapOrder").join());
+    await click(box(/сервери/));
+    check("серверів у списку ще немає, є кнопки", !line("serverOrder").length && /Німеччина/.test($('[data-order="serverOrder"]').textContent));
+    await click(key("show:serverOrder:Turkey")); await click(key("show:serverOrder:UK")); await click(key("up:serverOrder:UK"));
+    check("сервери додаються й міняються місцями", (await saved()).serverOrder.join() === "UK,Turkey" && !key("show:serverOrder:UK"), (await saved()).serverOrder.join());
+    await click(key("hide:serverOrder:UK"));
+    check("× повертає сервер до кнопок", line("serverOrder").join() === "Turkey" && key("show:serverOrder:UK"));
+    check("з автоматизацією нічого не вилазить", document.documentElement.scrollWidth <= innerWidth, document.documentElement.scrollWidth);
+    const shared = JSON.stringify({ format: "faceit-stats-settings", settings: await saved() });
+    await click($("#reset"));
+    check("скидання вимикає автоматизацію", !FCS.settings.automated(await saved()));
+    await load(shared);
+    check("імпорт бере порядок карт, але автоматизацію не вмикає", !FCS.settings.automated(await saved()) && (await saved()).mapOrder[0] === "Anubis" && /Автоматизацію/.test($("#notice").textContent), $("#notice").textContent);
+    await click($("#reset"));
+
+    // Нотатки
+    check("поки нотаток немає, так і написано", /ще немає/.test($("#notes").textContent));
+    await chrome.storage.local.set({ notes: { p1: { nick: "old", text: "перша", t: 1 }, p2: { nick: "<i>new</i>", text: "друга", t: 2 } } }); await wait(30);
+    const listed = () => [...document.querySelectorAll("#notes li")].map((x) => x.querySelector("b").textContent + ":" + x.querySelector("input").value).join("|");
+    const kept = async () => (await chrome.storage.local.get("notes")).notes;
+    check("нові нотатки з'являються одразу, найновіша зверху", listed() === "<i>new</i>:друга|old:перша", listed());
+    key("note:p1").value = " змінена "; key("note:p1").dispatchEvent(new Event("change")); await wait(30);
+    check("нотатку можна змінити", (await kept()).p1.text === "змінена" && (await kept()).p1.nick === "old");
+    await click(key("drop:p2"));
+    check("× видаляє нотатку", listed() === "old:змінена" && !(await kept()).p2, listed());
+    await click($("#notice button"));
+    check("і видалення можна скасувати", listed() === "<i>new</i>:друга|old:змінена" && (await kept()).p2.text === "друга", listed());
+    await chrome.storage.local.set({ notes: {} }); await wait(30);
 
     check("групи CSWatch спершу немає", !$('[data-group="cswatch"]'));
     await click($("#cswatch"));

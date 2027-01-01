@@ -16,6 +16,16 @@
   // Українською, якщо нею відкрито FACEIT або вона є серед мов браузера.
   const ukrainian = location.pathname.startsWith("/uk/") || (navigator.languages || []).some((x) => /^uk\b/i.test(x));
 
+  // Карти змагального пулу FACEIT за назвами: id карт із майстерні з часом змінюються.
+  // Нові карти додаються до списку самі, коли трапляються в матч-румі.
+  const MAPS = ["Ancient", "Anubis", "Cache", "Dust2", "Inferno", "Mirage", "Nuke", "Overpass", "Train"];
+  // Сервери FACEIT: назва, код країни або готовий підпис. Спершу Європа.
+  const SERVERS = {
+    Germany: "DE", France: "FR", Netherlands: "NL", Sweden: "SE", Finland: "FI", Poland: "PL", UK: "GB", Spain: "ES", Portugal: "PT", Turkey: "TR", Ukraine: "UA", Kazakhstan: "KZ", Moscow: "Moscow",
+    Chicago: "Chicago", Dallas: "Dallas", Denver: "Denver", NewYork: "New York", Atlanta: "Atlanta", Miami: "Miami", Virginia: "Virginia", LosAngeles: "Los Angeles", SanJose: "San Jose", Seattle: "Seattle",
+    SaoPaulo: "São Paulo", BuenosAires: "Buenos Aires", Chile: "CL", Peru: "PE", Singapore: "SG", HongKong: "HK", India: "IN", Tokyo: "Tokyo", Dubai: "Dubai", Sydney: "Sydney", Johannesburg: "Johannesburg",
+  };
+
   const DEFAULTS = {
     language: ukrainian ? "uk" : "en",
     metrics: FCS.PRESETS.standard,
@@ -25,6 +35,7 @@
     backMaps: true,
     sample: 30,
     flags: true,
+    flagPlace: "after", // after, before: після ніка чи перед ним
     roles: true,
     mapHover: true,
     winChance: true,
@@ -34,6 +45,17 @@
     leetify: false,
     cswatch: false,
     promo: true,
+    notes: true,
+    together: true,
+    // Автоматизація. Типово все вимкнено: правила FACEIT її забороняють, тож вмикає лише сам користувач.
+    autoAccept: false,
+    autoInvite: "off", // off, friends, all
+    autoDelay: 3, // скільки секунд є, щоб скасувати дію
+    autoMaps: "off", // off, list, chance
+    mapOrder: MAPS, // що банити, від найгіршої
+    autoServers: false,
+    serverOrder: [], // лише ті сервери, які треба банити
+    autoConnect: false,
     colors: COLORS,
   };
   const FORMAT = "faceit-stats-settings"; // мітка у файлі експорту, не залежить від назви розширення
@@ -54,13 +76,37 @@
       const v = raw?.colors?.[k];
       return [k, /^#[0-9a-f]{6}$/i.test(v) || (k === "tint" && v === "") ? v.toLowerCase() : COLORS[k]];
     }));
+    const oneOf = (key, values) => values.includes(s[key]) || (s[key] = DEFAULTS[key]);
+    oneOf("flagPlace", ["after", "before"]);
+    oneOf("autoInvite", ["off", "friends", "all"]);
+    oneOf("autoMaps", ["off", "list", "chance"]);
+    oneOf("autoDelay", [1, 3, 5, 10]);
+    const names = (xs, pattern) => [...new Set(Array.isArray(xs) ? xs : [])].filter((x) => typeof x === "string" && pattern.test(x)).slice(0, 60);
+    s.mapOrder = [...new Set([...names(s.mapOrder, /^[\w .'-]{2,30}$/), ...DEFAULTS.mapOrder])];
+    s.serverOrder = names(s.serverOrder, /^[A-Za-z]{2,40}$/);
     if (![10, 20, 30, 50, 100].includes(s.sample)) s.sample = DEFAULTS.sample;
     if (!FCS.TEXT[s.language]) s.language = DEFAULTS.language;
     return s;
   }
 
+  // Перемикачі, які діють замість користувача. З чужого файлу налаштувань їх не вмикаємо.
+  const AUTO = ["autoAccept", "autoInvite", "autoMaps", "autoServers", "autoConnect"];
+  const automated = (s) => AUTO.some((key) => s[key] !== DEFAULTS[key]);
+
+  // Назва сервера мовою користувача. Невідому показуємо так, як її пише FACEIT.
+  const serverName = (id, lang) => {
+    const x = SERVERS[id] || id;
+    return /^[A-Z]{2}$/.test(x) ? new Intl.DisplayNames([lang], { type: "region" }).of(x) : x;
+  };
+  // Сервер за назвою зі сторінки: "Hong Kong" і "Hong-Kong 1" це HongKong, "Türkiye" це Turkey.
+  const letters = (x) => x.normalize("NFD").replace(/[^a-z]/gi, "");
+  const serverId = (name) => {
+    const same = (x) => letters(x).toLowerCase() === letters(name).toLowerCase();
+    return Object.keys(SERVERS).find((id) => same(id) || same(serverName(id, "en"))) || letters(name);
+  };
+
   FCS.settings = {
-    COLORS, THEMES, DEFAULTS,
+    COLORS, THEMES, DEFAULTS, MAPS, SERVERS, serverName, serverId, AUTO, automated,
     clean,
     // Файл для перенесення. Ключа Leetify в ньому немає: він зберігається окремо.
     pack: (s) => JSON.stringify({ format: FORMAT, settings: clean(s) }, null, 2),

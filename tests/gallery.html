@@ -9,6 +9,7 @@
 <script src="../extension/src/links.js"></script>
 <script src="../extension/src/core.js"></script>
 <script src="../extension/src/metrics.js"></script>
+<script src="../extension/src/words.js"></script>
 <script src="../extension/src/settings.js"></script>
 <script src="../extension/src/flags.js"></script>
 <script src="../extension/src/ui.js"></script>
@@ -33,6 +34,8 @@
       impact: { matches: 30, rating: 1.27, swing: -0.02 } }), { ...uk, metrics: ["formRating", "formKd", "formAdr", "formWinRate", "swing", "formLast", ...PRESETS.standard.filter((x) => FCS.metricById[x].group !== "form")] }],
     ["Сапорт", make({ flashesPerRound: 0.62 }, { today: { matches: 5, sinceMidnight: true, change: -0.22 } }), uk],
     ["Люркер", make(passive, { today: { matches: 0, sinceMidnight: true, change: null } }), uk],
+    ["Клатчер", make({ clutch1v1: 0.49, clutch1v2: 0.31 }), uk],
+    ["Нотатка і спільні матчі", make({}, { note: "Класно комунікує, грає A на Mirage, але тільтує після третього програного раунду поспіль, тож краще не сперечатися", onNote() {}, flip() {}, together: { mates: { matches: 12, wins: 7 }, rivals: { matches: 1, wins: 0 } } }), uk],
     ["Байтер", make(passive, { impact: { matches: 30, rating: 0.99, swing: -0.013 }, today: { matches: 1, sinceMidnight: false, change: 0.02 } }), uk],
     ["Ріфлер", make({}, { today: { matches: 12, sinceMidnight: true, change: 0.6 } }), uk],
     ["Наведено на карту", make({ matches: 188 }, { map: "de_mirage", mapName: "Mirage" }), uk],

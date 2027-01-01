@@ -1,5 +1,6 @@
 """Тестовий матч-рум. Запуск: python tests/mock_server.py, далі http://localhost:8765/en/cs2/room/<ROOM>?state=veto
-Стани: veto, picked, finished, broken (без колонок гравців), refused (FACEIT відмовляє у статистиці)."""
+Стани: veto, picked, finished, broken (без колонок гравців), refused (FACEIT відмовляє у статистиці),
+auto (ти капітан: після твого бану матч сам доходить до готового сервера)."""
 import json, random, re, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -10,6 +11,7 @@ ROOM = "1-11111111-1111-1111-1111-111111111111"
 MAPS = {"de_mirage": "Mirage", "de_dust2": "Dust2", "de_nuke": "Nuke", "de_ancient": "Ancient", "de_anubis": "Anubis", "de_inferno": "Inferno", "de_cache": "Cache"}
 NICKS = ["alpha", "bravo-", "Charlie_7", "<b>delta</b>", "echo", "foxtrot", "golf", "hotel", "india", "juliett"]
 state = "veto"
+step = 0  # для стану auto: 0 вето, 1 карту вибрано, 2 сервер готовий
 hits = []
 window = {"start": 0.0, "used": 0, "on": True}
 LIMIT, PERIOD = 6, 2  # як у FACEIT, але вікно коротше: 6 запитів за 2 секунди
@@ -21,10 +23,11 @@ def match(mid):
                 "roster": [{"id": f"p{i}", "nickname": NICKS[i], "elo": 2000 + 40 * i, "gameSkillLevel": 10, "gameId": f"7656119800000000{i}"} for i in range(offset, offset + 5)]}
     past = mid != ROOM
     pool = list(MAPS)[:5] if past else list(MAPS)
-    status = "FINISHED" if past or state == "finished" else "READY" if state == "picked" else "VOTING"
+    status = "FINISHED" if past or state == "finished" else "READY" if state == "picked" or step == 2 else "CONFIGURING" if step == 1 else "VOTING"
     return {"payload": {"id": mid, "game": "cs2", "status": status, "teams": {"faction1": team(0, 0.54), "faction2": team(5, 0.46)},
             "matchCustom": {"tree": {"map": {"values": {"value": [{"guid": m, "name": MAPS[m]} for m in pool]}}}},
             "voting": {"map": {"pick": [] if status == "VOTING" else ["de_mirage"]}},
+            "clientCustom": {"server": {"ip": "10.1.2.3", "port": 27015}} if status == "READY" and state == "auto" else {},
             "results": [{"winner": "faction1"}] if status == "FINISHED" else []}}
 
 
@@ -45,14 +48,17 @@ def stats(pid):
 
 
 def past_match(pid, i):
+    # p2 тричі грав разом із тобою (p1), p7 двічі проти
+    if pid == "p2" and i < 3: pid = "p1"
+    if pid == "p7" and i < 2: pid, i = "p1", i + 5
     return f"1-{i:08d}-0000-0000-0000-{pid:0>12}"
 
 
 def rows(pid, size):
     r = random.Random(pid + "rows")
     cap = pid in ("p0", "p5")
-    return [{"gameMode": "5v5", "matchId": past_match(pid, i), "playerId": pid, "teamId": pid if cap and i % 4 == 0 else "x", "i1": "de_mirage", "date": 1798000000000 - i * 9e6,
-             "i10": r.choice("01"), "i6": str(r.randint(8, 28)), "i7": "4", "i8": str(r.randint(9, 20)), "i12": "22", "i13": "8", "i40": "3", "i14": "1", "i15": "0", "i16": "0",
+    return [{"gameMode": "5v5", "matchId": past_match(pid, i), "playerId": pid, "teamId": pid if cap and i % 4 == 0 else "y" if pid == "p7" else "x", "i1": "de_mirage", "date": 1798000000000 - i * 9e6,
+             "i10": str(1 - i % 2) if pid == "p1" and i < 10 else r.choice("01"), "i6": str(r.randint(8, 28)), "i7": "4", "i8": str(r.randint(9, 20)), "i12": "22", "i13": "8", "i40": "3", "i14": "1", "i15": "0", "i16": "0",
              "c10": str(r.randint(55, 110)), "elo": "2000", "elo_delta": r.choice(["25", "-25"])} for i in range(size)]
 
 
@@ -109,13 +115,14 @@ class H(BaseHTTPRequestHandler):
         self.send({})
 
     def do_GET(self):
-        global state
+        global state, step
         u = urlparse(self.path)
         p = u.path
         if p.startswith("/api/"):
             hits.append(p)
         if m := re.fullmatch(r"/en/cs2/room/(1-[\w-]+)", p):
             state = parse_qs(u.query).get("state", ["veto"])[0]
+            step = 0
             hits.clear()
             window["on"] = "nolimit" not in u.query  # для запуску з --virtual-time-budget, де паузи пропускаються
             return self.send((ROOT / "tests/room.html").read_bytes(), "text/html")
@@ -136,6 +143,9 @@ class H(BaseHTTPRequestHandler):
             return self.send(rows(m[1], int(size))) if size in ("30", "100") else self.refuse()  # інших чисел FACEIT не приймає
         if m := re.fullmatch(r"/api/democracy/v1/match/([\w-]+)/history", p): return self.send(veto(m[1]))
         if p == "/api/users/v1/sessions/me": return self.send({"payload": {"id": "p1"}})
+        if p == "/advance":
+            step = min(2, step + 1)
+            return self.send({"step": step})
         if p == "/hits": return self.send(hits)
         f = (ROOT / p.lstrip("/")).resolve()
         if ROOT in f.parents and f.is_file():

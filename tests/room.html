@@ -2,6 +2,8 @@
 <meta charset="utf-8" />
 <title>Тестовий матч-рум</title>
 <style>
+  /* Скидання стилів, як на багатьох сайтах. Воно сильніше за звичайні правила :host усередині розширення */
+  *, *::before, *::after { margin: 0; padding: 0; vertical-align: baseline; }
   body { background: #0a0a0a; color: #eee; font: 14px Arial; margin: 0; }
   .grid { display: flex; justify-content: space-between; width: 1000px; margin: 16px auto; }
   .col { width: 320px; } .group { display: flex; flex-direction: column; gap: 16px; }
@@ -25,8 +27,16 @@
     c.setAttribute("name", name);
     return c;
   };
-  const pref = (t) => { const d = el("pref", el("txt", t)); d.dataset.testid = "matchPreference"; return d; };
-  const maps = state === "veto" ? ["Mirage", "Dust2", "Nuke", "Ancient", "Anubis", "Inferno", "Cache"] : ["Mirage"];
+  const votes = [];
+  const pref = (t) => {
+    const d = el("pref", el("txt", t)); d.dataset.testid = "matchPreference";
+    if (state === "auto" && t !== "Germany-1") { // черга капітана: у кожному рядку кнопка
+      const b = document.createElement("button"); b.textContent = "Ban"; d.append(b);
+      b.onclick = async () => { votes.push(t); document.querySelectorAll(".pref button").forEach((x) => x.remove()); await fetch("/advance"); setTimeout(() => fetch("/advance"), 1500); };
+    }
+    return d;
+  };
+  const maps = state === "veto" || state === "auto" ? ["Mirage", "Dust2", "Nuke", "Ancient", "Anubis", "Inferno", "Cache"] : ["Mirage"];
   const mid = el("col", el("wrap", pref("Germany-1"), ...maps.map(pref)));
   mid.setAttribute("name", "info");
   const app = document.getElementById("app");
@@ -36,13 +46,18 @@
 <script src="/extension/src/links.js"></script>
 <script src="/extension/src/core.js"></script>
 <script src="/extension/src/metrics.js"></script>
+<script src="/extension/src/words.js"></script>
 <script src="/extension/src/settings.js"></script>
 <script src="/extension/src/api.js"></script>
 <script src="/extension/src/flags.js"></script>
 <script src="/extension/src/ui.js"></script>
+<script src="/extension/src/auto.js"></script>
 <script>
   // Вигаданий партнер і лічильник перемальовувань
   const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const launched = [];
+  FCS.api.launch = (url) => launched.push(url);
+  if (state === "auto") chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, autoMaps: "chance", autoConnect: true, autoDelay: 3 } });
   if (state !== "picked") FCS.PARTNER = { id: "test-1", name: "Brand", text: { uk: "знижка 10% на килимки", en: "10% off mousepads" }, url: "https://example.com/", from: day(-2), until: day(2) };
   let walks = 0;
   const walk = document.createTreeWalker.bind(document);
@@ -63,6 +78,20 @@
       check("запасна панель з'явилася", hosts("panel").length === 1);
       check("у панелі є діаграма", hosts("panel")[0]?.shadowRoot.querySelectorAll(".tile").length === 7);
       check("у панелі всі 10 гравців", hosts("panel")[0]?.shadowRoot.querySelectorAll(".strip").length === 10);
+    } else if (state === "auto") {
+      const card = () => document.querySelector(".fcs-auto")?.shadowRoot.querySelector(".card")?.textContent || "";
+      const until = async (done, ms) => { for (const t = Date.now(); !done() && Date.now() - t < ms; ) await wait(50); return done(); };
+      await until(() => votes.length || /Баню|Banning/.test(card()), 9000);
+      const win = Object.fromEntries([...hosts("radar")[0].shadowRoot.querySelectorAll(".tile")].map((x) => [x.querySelector(".name").textContent, Number(x.textContent.match(/(\d+)%/)?.[1])]));
+      check("діаграма є і тоді, коли в рядках карт стоять кнопки", hosts("radar").length === 1 && hosts("radar")[0].nextElementSibling?.textContent === "MirageBan", hosts("radar").length);
+      await until(() => votes.length, 5000);
+      check("забанено карту з найменшим шансом із діаграми", votes.length === 1 && win[votes[0]] === Math.min(...Object.values(win)), votes.join() + " " + JSON.stringify(win));
+      await until(() => /Сервер готовий|Server ready/.test(card()), 14000);
+      check("сервер готовий: з'явився відлік", /Сервер готовий|Server ready/.test(card()) && !launched.length, card());
+      check("поки відлік, плашки гравців на місці", hosts("p:").length === 10);
+      await until(() => launched.length, 11500);
+      await wait(500);
+      check("підключено один раз", launched.join() === "faceitac://connect/10.1.2.3:27015", launched.join());
     } else if (state === "refused") {
       const strips = hosts("p:");
       check("відмову FACEIT видно під кожним гравцем", strips.length === 10 && strips.every((h) => /відмовив|refused/.test(text(h))), strips[0] && text(strips[0]));
@@ -72,6 +101,7 @@
       const pending = () => hosts("p:").filter((h) => text(h).includes("…")).length;
       while (pending() && performance.now() < 20000) await wait(200);
       lines.push(`усе завантажено за ${(performance.now() / 1000).toFixed(1)} с, не дочекалися: ${pending()}`);
+      const clipped = (h) => [...h.shadowRoot.querySelectorAll(".head, .title, .sub, .label, .more > div, .maps > div, .maps span")].filter((x) => x.scrollWidth > x.clientWidth && x.clientWidth).map((x) => x.className + ":" + x.textContent.slice(0, 20));
       const strips = hosts("p:");
       check("10 рядків під гравцями", strips.length === 10, strips.length);
       check("рядок стоїть одразу після своєї картки", strips.every((h) => h.previousElementSibling.classList.contains("end") || h.previousElementSibling.classList.contains("party")), strips.map((h) => h.previousElementSibling.className).join());
@@ -127,7 +157,7 @@
         check("наведення: висота плашки та сама", strips[0].offsetHeight === height, height + " -> " + strips[0].offsetHeight);
         prefOf("Mirage").dispatchEvent(new MouseEvent("mouseenter"));
         check("наведення: видно, зі скількох матчів рейтинг", strips.every((h) => /(Рейтинг|Rating) \(10\)/.test(text(h))), text(strips[0]));
-        check("наведення: підписи не обрізані", strips.every((h) => [...h.shadowRoot.querySelectorAll(".label, .sub")].every((x) => x.scrollWidth <= x.clientWidth)));
+        check("наведення: підписи не обрізані", strips.every((h) => [...h.shadowRoot.querySelectorAll(".label, .sub")].every((x) => x.scrollWidth <= x.clientWidth)), strips.flatMap(clipped).join());
         card1.dispatchEvent(new MouseEvent("mouseleave"));
         await wait(600);
         check("після наведення рамка знову звичайна", seams().every(Boolean) && getComputedStyle(cardOf(strips[0])).borderTopColor === "rgb(36, 36, 36)");
@@ -149,11 +179,40 @@
       const names = NICKS.map((_, i) => flagOf(i)?.dataset.tip);
       check("прапори після ніків, без країни прапора немає", /^(Україна|Ukraine)$/.test(names[0]) && /^(Польща|Poland)$/.test(names[1]) && names.filter(Boolean).length === 8 && !names[7] && !names[8], names.join());
       check("прапор справді намальовано", (() => { const x = flagOf(0).getContext("2d"), top = x.getImageData(18, 5, 1, 1).data, low = x.getImageData(18, 20, 1, 1).data; return top[2] > 120 && top[0] < 80 && low[0] > 200 && low[2] < 90; })());
-      check("прапор в одному рядку з ніком", (() => { const a = flagOf(0).getBoundingClientRect(), r = document.createRange(); r.selectNodeContents([...document.querySelectorAll(".nick")][0].firstChild); const b = r.getBoundingClientRect(); return a.left >= b.right && a.left - b.right < 12 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4; })());
+      check("прапор в одному рядку з ніком", (() => { const a = flagOf(0).getBoundingClientRect(), r = document.createRange(); r.selectNodeContents([...document.querySelectorAll(".nick")][0].firstChild); const b = r.getBoundingClientRect(); return a.left - b.right >= 5 && a.left - b.right < 12 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4; })());
+      await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, flagPlace: "before" } }); await wait(300);
+      check("прапор можна поставити перед ніком, теж із відступом", NICKS.filter((_, i) => flagOf(i)).length === 8 && (() => { const nick = [...document.querySelectorAll(".nick")][0], a = flagOf(0).getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(nick.lastChild); const b = r.getBoundingClientRect(); return nick.querySelectorAll(".fcs-host").length === 1 && b.left - a.right >= 5 && b.left - a.right < 12 && Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 4; })());
       await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, flags: false } }); await wait(300);
       check("прапори можна вимкнути", !NICKS.some((_, i) => flagOf(i)));
       await chrome.storage.local.set({ settings: FCS.settings.DEFAULTS }); await wait(300);
       check("і ввімкнути без нового запиту", NICKS.filter((_, i) => flagOf(i)).length === 8 && (await (await fetch("/hits")).json()).filter((x) => x.includes("user-summary")).length === 1);
+
+      // Спільні матчі та нотатки
+      const memo = (i) => strips[i].shadowRoot.querySelector(".memo")?.innerText || "";
+      check("разом: 3 матчі, 2 перемоги", /^(Разом: 3 матчі, виграно 2|Together: 3 matches, 2 won)$/.test(memo(2)), memo(2));
+      check("проти: 2 матчі, 1 перемога", /^(Проти: 2 матчі, виграно 1|Against: 2 matches, 1 won)$/.test(memo(7)), memo(7));
+      check("у решти цього рядка немає", strips.filter((h) => h.shadowRoot.querySelector(".memo")).length === 2);
+      const pen = (i) => strips[i].shadowRoot.querySelector(".pen"), noteBox = () => document.querySelector(".fcs-note"), noteField = () => noteBox().shadowRoot.querySelector("textarea");
+      check("олівець є в усіх, крім тебе", strips.every((h, i) => Boolean(pen(i)) === (i !== 1)));
+      const key = (k) => noteField().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, composed: true, cancelable: true }));
+      const flat = text(strips[3]);
+      pen(3).click();
+      const at = noteBox()?.getBoundingClientRect();
+      check("нотатка відкривається на екрані, курсор у полі", at && at.left >= 0 && at.right <= innerWidth && at.top >= 0 && at.bottom <= innerHeight && noteBox().shadowRoot.activeElement === noteField(), JSON.stringify(at));
+      check("плашка від цього не перевернулася", !/(Докладніше|More stats)/.test(text(strips[3])));
+      noteField().value = "  <b>токсик</b>\n не чує  "; key("Enter"); await wait(300);
+      check("нотатку збережено й видно як текст", !noteBox() && memo(3) === "<b>токсик</b> не чує" && !strips[3].shadowRoot.querySelector(".note b"), memo(3));
+      check("нотатка: блок гравця досі цілий", seams().every(Boolean), seams().join());
+      const stored = (await chrome.storage.local.get("notes")).notes;
+      check("у сховищі нік і текст", JSON.stringify(Object.keys(stored)) === '["p3"]' && stored.p3.nick === NICKS[3] && stored.p3.text === "<b>токсик</b> не чує", JSON.stringify(stored));
+      pen(3).click(); noteField().value = "інше"; key("Escape"); await wait(250);
+      check("Esc нічого не змінює", !noteBox() && memo(3) === "<b>токсик</b> не чує", memo(3));
+      pen(3).click(); noteField().value = "грає A"; document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true })); await wait(250);
+      check("клік повз віконце зберігає", !noteBox() && memo(3) === "грає A", memo(3));
+      pen(3).click(); noteBox().shadowRoot.querySelector("button[type=button]").click(); await wait(250);
+      check("видалення прибирає нотатку", !memo(3) && text(strips[3]) === flat && JSON.stringify((await chrome.storage.local.get("notes")).notes) === "{}", memo(3));
+      await chrome.storage.local.set({ settings: { ...FCS.settings.DEFAULTS, notes: false } }); await wait(300);
+      check("нотатки можна вимкнути", !strips.some((_, i) => pen(i)) && memo(2));
 
       // Підказка: що означає число
       const cells = (h) => [...h.shadowRoot.querySelectorAll(".main > div, .group > span")];
@@ -170,7 +229,6 @@
       // Зворотний бік: клік перевертає лише одну плашку
       const plate = (h) => h.shadowRoot.querySelector(".strip");
       const fronts = strips.map((h) => text(h));
-      const clipped = (h) => [...h.shadowRoot.querySelectorAll(".head, .title, .sub, .label, .more > div, .maps > div, .maps span")].filter((x) => x.scrollWidth > x.clientWidth && x.clientWidth).map((x) => x.className + ":" + x.textContent.slice(0, 20));
       plate(strips[1]).querySelector(".value").click();
       await wait(600);
       check("клік перевертає плашку", /(Докладніше|More stats)/.test(text(strips[1])) && strips.every((h, i) => i === 1 || text(h) === fronts[i]), text(strips[1]));
@@ -239,5 +297,5 @@
     lines.push(failed ? "FAILED: " + failed : "ALL PASSED");
     document.getElementById("out").textContent = lines.join("\n");
     fetch("/report", { method: "POST", body: state + "\n" + lines.join("\n") });
-  }, 8000);
+  }, state === "auto" ? 0 : 8000);
 </script>

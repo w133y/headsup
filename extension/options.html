@@ -41,6 +41,12 @@
   #pickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 14px; }
   input[type=color] { width: 34px; height: 26px; padding: 2px; border: 1px solid #3a3a3a; border-radius: 6px; background: #212121; cursor: pointer; flex: none; }
 
+  #autoRows { justify-items: stretch; gap: 10px; } #autoRows .hint { margin: -6px 0 0 24px; } #autoRows label { justify-self: start; }
+  .order { margin: 0 0 4px 24px; } .order > .hint { margin: 0 0 6px !important; }
+  .order ul { counter-reset: place; } .order li { counter-increment: place; } .order li b::before { content: counter(place) ". "; color: var(--muted); font-weight: 400; } .order li b { flex: 1; }
+  #notes li { cursor: default; } #notes li::before { content: none; } #notes b { flex: 0 1 130px; overflow: hidden; text-overflow: ellipsis; }
+  #notes input { flex: 1; min-width: 0; font: inherit; color: inherit; background: #161616; border: 1px solid #3a3a3a; border-radius: 5px; padding: 3px 8px; }
+
   .group + .group { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   .group > .row { margin-bottom: 6px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
@@ -86,6 +92,12 @@
         <label><span data-t="sample"></span> <select id="sample"><option>10</option><option>20</option><option>30</option><option>50</option><option>100</option></select></label>
       </section>
 
+      <section id="auto">
+        <h2 data-t="auto"></h2>
+        <p class="warn" data-t="autoRisk"></p>
+        <div class="toggles" id="autoRows" style="margin-top: 12px"></div>
+      </section>
+
       <section>
         <h2 data-t="chosen"></h2>
         <p class="hint" data-t="chosenHint" style="margin: -6px 0 12px"></p>
@@ -114,6 +126,12 @@
           <div class="row"><input type="password" id="leetifyKey" autocomplete="off" aria-label="Leetify API key" placeholder="Leetify API key"> <button id="saveKey" data-t="saveKey"></button> <span class="hint" id="keyStatus" role="status"></span></div>
           <p class="hint" style="margin: 0"><span data-t="leetifyHint"></span> <a href="https://leetify.com/app/developer" target="_blank" rel="noopener noreferrer">leetify.com/app/developer</a></p>
         </div>
+      </section>
+
+      <section>
+        <h2 data-t="notesTitle"></h2>
+        <p class="hint" data-t="notesHint" style="margin: -6px 0 10px"></p>
+        <ul id="notes"></ul>
       </section>
 
       <section>

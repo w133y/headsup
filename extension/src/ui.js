@@ -8,8 +8,10 @@
   const CSS = `
     :host { all: initial; display: block; ${TONES.map(([k, v]) => `--${k}: var(--fcs-${k}, ${v});`).join(" ")} }
     * { box-sizing: border-box; }
-    :host([data-fcs=flag]) { display: inline-block; margin: 0 1px 0 6px; vertical-align: -2px; }
-    .flag { display: block; width: 18px; height: 13px; border-radius: 2px; box-shadow: 0 0 0 1px #ffffff2e; cursor: help; } .name .flag { display: inline-block; margin-left: 6px; vertical-align: -2px; }
+    /* !important: інакше скидання стилів на сторінці (* { margin: 0 }) сильніше за :host, і прапор прилипає до ніка */
+    :host([data-fcs=flag]) { display: inline-block !important; margin: 0 1px 0 7px !important; vertical-align: -2px !important; }
+    :host([data-fcs=flag][data-place=before]) { margin: 0 7px 0 1px !important; }
+    .flag { display: block; width: 18px; height: 13px; border-radius: 2px; box-shadow: 0 0 0 1px #ffffff2e; cursor: help; }
     .strip, .mapline, .panel { font: 12px/1.3 "Segoe UI", Roboto, Arial, sans-serif; color: #f2f2f2; }
     .strip, .mapline { overflow: hidden; background: var(--fcs-surface, #161616); border: 1px solid var(--fcs-edge, #282828); border-radius: 6px; margin: 4px 0 10px; }
     .mapline { position: relative; }
@@ -31,8 +33,8 @@
     .badge { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: #141414; background: #3a3a3a; cursor: help; }
     .badge svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
     .badge.sniper { background: #a78bfa; } .badge.opener { background: #fb923c; }
-    .badge.support { background: #2dd4bf; } .badge.lurker { background: #60a5fa; } .badge.baiter { background: #f472b6; } .badge.rifler { background: #b4b4b4; } .badge.none { color: #d0d0d0; font-weight: 600; }
-    .badge.star svg, .badge.support svg { fill: currentColor; stroke-width: 1.5; }
+    .badge.support { background: #2dd4bf; } .badge.lurker { background: #60a5fa; } .badge.clutcher { background: #a3e635; } .badge.baiter { background: #f472b6; } .badge.rifler { background: #b4b4b4; } .badge.none { color: #d0d0d0; font-weight: 600; }
+    .badge.star svg, .badge.support svg, .badge.clutcher svg { fill: currentColor; stroke-width: 1.5; }
     .who { flex: 1; min-width: 0; }
     .who div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .title { font-weight: 600; font-size: 13px; }
@@ -60,10 +62,15 @@
     a { color: #c9c9c9; font-size: 11px; text-decoration: underline; text-decoration-color: #5a5a5a; text-underline-offset: 2px; }
     a:hover { color: #fff; text-decoration-color: currentColor; } a:focus-visible { outline: 2px solid #ff6a1f; outline-offset: 1px; }
 
+    .memo { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; color: #b8b8b8; font-size: 11px; } .memo span { cursor: help; }
+    .memo .note { flex: 1 1 100%; padding-left: 7px; border-left: 2px solid var(--accent); color: #f2f2f2; font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+    .tools { display: flex; } .tools .on { color: var(--accent); }
+    :host([data-joined]) .tools { flex-direction: column; justify-content: flex-end; align-self: flex-start; height: 43px; margin-top: -15px; } :host([data-joined]) .tools button { height: 21px; } /* у вільному куті над шапкою */
+
     .flips { cursor: pointer; user-select: none; } .flips:hover .turn { color: #f2f2f2; }
-    .turn { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: #8a8a8a; cursor: pointer; }
-    .turn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-    .turn:focus-visible { outline: 2px solid var(--accent); }
+    .turn, .pen { display: grid; place-items: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: none; color: #8a8a8a; cursor: pointer; }
+    .turn svg, .pen svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    .turn:focus-visible, .pen:focus-visible { outline: 2px solid var(--accent); } .pen:hover { color: #f2f2f2; }
     .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; margin-top: 8px; padding-top: 6px; border-top: 1px solid #333; font-size: 11px; font-variant-numeric: tabular-nums; }
     .maps > div { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 1px 6px; align-content: start; text-align: right; }
     .maps > div > :nth-child(4n + 1) { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -98,7 +105,7 @@
     .promo button { margin-left: auto; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; line-height: 1; cursor: pointer; } .promo button:hover { color: #fff; }
     .promo button:focus-visible { outline: 2px solid var(--accent); }
     .panel { position: fixed; left: 12px; bottom: 12px; z-index: 2147482000; width: 420px; max-height: 70vh; overflow: auto; background: #0f0f0f; border: 1px solid #3a3a3a; border-radius: 6px; padding: 10px; }
-    .panel .name { font-weight: 600; margin-top: 4px; }
+    .panel .name { display: flex; align-items: center; gap: 7px; font-weight: 600; margin-top: 4px; }
   `;
 
   // Фон завжди темний відтінок вибраного кольору: ніки на FACEIT білі й мають читатися.
@@ -127,8 +134,10 @@
     opener: "M13 4h7v16h-7M3 12h11M10 8l4 4-4 4",
     support: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6z",
     lurker: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
+    clutcher: "M13 2L5 13.5h6L10 22l9-12h-6.5z",
     baiter: "M15 7v8a5 5 0 0 1-10 0v-4l4 3M15 3a2 2 0 1 0 0 4a2 2 0 1 0 0-4",
     rifler: "M8 21h8V11c0-5-4-9-4-9s-4 4-4 9zM8 16h8",
+    pen: "M4 20l1-5L16 4l4 4L9 19zM13 7l4 4",
     turn: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
   };
   function icon(id) {
@@ -286,6 +295,76 @@
     return b;
   }
 
+  // Олівець відкриває нотатку. Сам її текст стоїть на лицьовому боці.
+  function penButton(ctx, t) {
+    if (!ctx.onNote) return null;
+    const text = ctx.note ? t.editNote : t.addNote;
+    const b = h("button", { type: "button", class: "pen" + (ctx.note ? " on" : ""), title: text, "aria-label": text }, icon("pen"));
+    b.onclick = ctx.onNote;
+    return b;
+  }
+
+  // Нотатка і скільки разів ви вже грали разом чи одне проти одного.
+  function memo(ctx, s) {
+    const t = FCS.TEXT[s.language];
+    const met = (side, text) => side?.matches ? h("span", tip(t.togetherHint, text(countText(side.matches, s), side.wins), t.togetherNote), text(countText(side.matches, s), side.wins)) : null;
+    const parts = [ctx.note ? h("div", { class: "note", ...tip(t.note, ctx.note) }, ctx.note) : null, met(ctx.together?.mates, t.together), met(ctx.together?.rivals, t.against)].filter(Boolean);
+    return parts.length ? h("div", { class: "memo" }, parts) : null;
+  }
+
+  // Віконце нотатки під плашкою гравця. Клік повз нього теж зберігає, щоб набране не пропало.
+  const NOTE_CSS = `
+    :host { all: initial; position: fixed; left: 0; top: 0; z-index: 2147483000; }
+    form { box-sizing: border-box; width: 300px; padding: 10px 12px 12px; background: #232323; border: 1px solid #5a5a5a; border-radius: 8px; box-shadow: 0 6px 24px #000c; color: #e4e4e4; font: 12px/1.4 "Segoe UI", Roboto, Arial, sans-serif; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; } small { display: block; margin: 4px 0 8px; color: #a8a8a8; font-size: 11px; }
+    textarea { box-sizing: border-box; display: block; width: 100%; height: 58px; padding: 6px 8px; resize: none; border: 1px solid #5a5a5a; border-radius: 5px; background: #161616; color: #f2f2f2; font: inherit; }
+    div { display: flex; gap: 8px; } button { flex: 1; min-height: 30px; border: 1px solid #5a5a5a; border-radius: 5px; background: #2e2e2e; color: #f2f2f2; font: inherit; font-weight: 600; cursor: pointer; } button:hover { border-color: #999; }
+    [type=submit] { background: var(--accent); border-color: var(--accent); color: #141414; } :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  `;
+  const NOTE_SIZE = 200;
+  let closeNote = null;
+  function editNote(anchor, { nickname, value, save }, s) {
+    closeNote?.();
+    const t = FCS.TEXT[s.language];
+    const el = document.createElement("div");
+    el.className = "fcs-note";
+    el.style.setProperty("--accent", s.colors.accent);
+    const field = h("textarea", { id: "note", maxlength: NOTE_SIZE, placeholder: t.notePlace });
+    field.value = value || "";
+    const remove = value ? h("button", { type: "button" }, t.remove) : null;
+    const form = h("form", {}, h("label", { for: "note" }, t.noteFor(nickname)), field, h("small", {}, t.noteHint), h("div", {}, remove, h("button", { type: "submit" }, t.save)));
+    el.attachShadow({ mode: "open" }).append(h("style", {}, NOTE_CSS), form);
+
+    const place = () => {
+      const at = anchor.getBoundingClientRect();
+      const { width, height } = form.getBoundingClientRect();
+      const view = document.documentElement;
+      el.style.translate = `${Math.round(Math.max(8, Math.min(view.clientWidth - width - 8, at.right - width)))}px ${Math.round(Math.max(8, Math.min(view.clientHeight - height - 8, at.top + 44)))}px`;
+    };
+    const finish = (text) => {
+      closeNote = null;
+      removeEventListener("pointerdown", outside, true);
+      removeEventListener("scroll", place, true);
+      el.remove();
+      if (text !== null && text !== (value || "")) save(text);
+    };
+    const written = () => field.value.replace(/\s+/g, " ").trim();
+    const outside = (e) => e.composedPath().includes(el) || finish(written());
+    closeNote = () => finish(written());
+    form.onsubmit = (e) => (e.preventDefault(), finish(written()));
+    if (remove) remove.onclick = () => finish("");
+    for (const type of ["keydown", "keyup", "keypress", "click"]) el.addEventListener(type, (e) => e.stopPropagation()); // гарячі клавіші FACEIT не мають спрацьовувати
+    form.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") finish(null);
+      else if (e.key === "Enter" && e.target === field && !e.isComposing) (e.preventDefault(), finish(written()));
+    });
+    addEventListener("pointerdown", outside, true);
+    addEventListener("scroll", place, { capture: true, passive: true });
+    document.body.append(el);
+    place();
+    field.focus();
+  }
+
   function mapsTable(ctx, s) {
     const t = FCS.TEXT[s.language];
     const maps = FCS.core.mapList(ctx.stats?.maps, ctx.pool);
@@ -332,7 +411,7 @@
   function head(ctx, s) {
     const t = FCS.TEXT[s.language];
     const row = (title, sub, before, after) =>
-      h("div", { class: "head" }, before, h("div", { class: "who" }, h("div", { class: "title", title }, title), sub ? h("div", { class: "sub" }, sub) : null), after, turnButton(ctx, t));
+      h("div", { class: "head" }, before, h("div", { class: "who" }, h("div", { class: "title", title }, title), sub ? h("div", { class: "sub" }, sub) : null), after, h("span", { class: "tools" }, penButton(ctx, t), turnButton(ctx, t)));
     if (ctx.error) return row(ctx.error === 401 ? t.login : ctx.error === 403 ? t.blocked : `${t.error} (${ctx.error})`);
     if (ctx.loading) return row(t.loading);
     if (ctx.back) return row(t.more, caption(ctx, s));
@@ -362,7 +441,7 @@
 
   const link = (href, title, text) => h("a", { href, title, target: "_blank", rel: "noopener noreferrer" }, text);
 
-  // ctx: { player, stats, pickedMap, mapName, pool, today, leetify, cswatch, loading, impactLoading, error } і поля core.view.
+  // ctx: { player, stats, pickedMap, mapName, pool, today, leetify, cswatch, loading, impactLoading, error, note, onNote, together } і поля core.view.
   // back: малюємо зворотний бік; flip: що робити при кліку (без нього плашка не перевертається).
   function strip(ctx, s) {
     const t = FCS.TEXT[s.language];
@@ -393,7 +472,7 @@
     const links = s.links && !ctx.back ? h("span", { class: "links" },
       link("https://faceitscout.com/player/" + nick, t.positionsHint, t.positions),
       link(`https://faceitanalyser.com/stats/${nick}/cs2`, t.analyserHint, "Analyser")) : null;
-    const node = h("div", { class: "strip" + (ctx.map ? " on-map" : "") + (ctx.flip ? " flips" : "") }, h("div", { class: "face" }, head(ctx, s),
+    const node = h("div", { class: "strip" + (ctx.map ? " on-map" : "") + (ctx.flip ? " flips" : "") }, h("div", { class: "face" }, head(ctx, s), ctx.back ? null : memo(ctx, s),
       main.length ? h("div", { class: "main" }, main) : null,
       groups.length ? h("div", { class: "more" }, h("div", {}, groups)) : null,
       ctx.back && s.backMaps && ctx.stats ? mapsTable(ctx, s) : null,
@@ -490,6 +569,13 @@
     return el;
   }
 
+  // Ставить прапор (чи його хост) перед ніком або після нього, у тому ж елементі.
+  function placeFlag(nick, el, place) {
+    el.dataset.place = place;
+    const before = place === "before";
+    if ((before ? nick.firstChild : nick.lastChild) !== el) nick[before ? "prepend" : "append"](el);
+  }
+
   // Реклама партнера: завжди підписана і з кнопкою, що її ховає.
   function promo(partner, s, hide) {
     const t = FCS.TEXT[s.language];
@@ -500,5 +586,5 @@
     return h("div", { class: "mapline promo" }, a, h("span", {}, t.ad), close);
   }
 
-  FCS.ui = { promo, turn, theme, surface, h, host, paint, strip, mapLine, radar, flag, tip, tips, hideTip };
+  FCS.ui = { promo, turn, editNote, closeNote: () => closeNote?.(), NOTE_SIZE, theme, surface, h, host, paint, strip, mapLine, radar, flag, placeFlag, tip, tips, hideTip };
 })(globalThis);

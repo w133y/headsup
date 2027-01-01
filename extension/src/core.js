@@ -74,6 +74,7 @@
       .filter((r) => r && r.gameMode === "5v5")
       .map((r) => ({
         matchId: r.matchId,
+        team: r.teamId || null,
         map: r.i1,
         date: num(r.date),
         win: String(r.i10) === "1",
@@ -206,6 +207,29 @@
     };
   }
 
+  // Скільки разів ви вже зустрічалися: спільні матчі з двох історій. Перемоги твої.
+  function together(mine, theirs, currentMatchId) {
+    const own = new Map((mine || []).map((r) => [r.matchId, r]));
+    const result = { mates: { matches: 0, wins: 0 }, rivals: { matches: 0, wins: 0 } };
+    for (const r of theirs || []) {
+      const m = own.get(r.matchId);
+      if (!m || !m.team || !r.team || r.matchId === currentMatchId) continue;
+      const side = m.team === r.team ? result.mates : result.rivals;
+      side.matches += 1;
+      side.wins += m.win ? 1 : 0;
+    }
+    return result.mates.matches || result.rivals.matches ? result : null;
+  }
+
+  // Автовето. open: що зараз можна вибрати, order: що банити, від найгіршого.
+  // Бан бере найгірше з наявного, вибір (у серіях) найкраще. Чого в списку немає, того не чіпаємо.
+  function vetoChoice(open, order, picking) {
+    const listed = order.filter((x) => open.includes(x));
+    if (!picking) return listed[0] ?? null;
+    const free = open.filter((x) => !order.includes(x));
+    return free.length ? (free.length === 1 ? free[0] : null) : listed.at(-1) ?? null;
+  }
+
   // ---------- Роль ----------
 
   // Сила ролі: 1 означає рівно на порозі, менше 1 ролі немає.
@@ -229,6 +253,8 @@
     // Позицій FACEIT не дає, тому люркера вгадуємо: рідко йде в першу дуель і добре грає 1v1.
     lurker: (b, recent) => (avoidsOpening(b) && !isBaiter(b, recent) && b.clutch1v1 >= 0.38 && b.clutch1v1Count >= 30
       ? (avoidance(b) + b.clutch1v1 / 0.38) / 2 : 0),
+    // Пороги за 28 справжніми гравцями 5-9 рівнів: медіана 39% у 1v1 і 22% у 1v2, вище порога приблизно кожен п'ятий.
+    clutcher: (b) => (b.clutch1v1Count >= 50 ? (over(b.clutch1v1, 0.43) + over(b.clutch1v2, 0.24)) / 2 : 0),
     baiter: (b, recent) => (isBaiter(b, recent) ? (avoidance(b) + recent.kd) / 2 : 0),
   };
 
@@ -350,7 +376,7 @@
 
   root.FCS = Object.assign(root.FCS || {}, {
     core: {
-      MIN_MAP_MATCHES, mapList, num, parseBlock, parseStats, parseRows, parseImpact, form, impact, today, view, rolesOf, rolesFor,
+      MIN_MAP_MATCHES, mapList, num, parseBlock, parseStats, parseRows, parseImpact, form, impact, today, view, together, vetoChoice, rolesOf, rolesFor,
       smoothedWinRate, teamStrength, mapEdge, eloChance, winChance, lowData, banRates, vetoOutcome, brier,
     },
   });

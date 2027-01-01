@@ -1,0 +1,397 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Перевірка автоматизації</title>
+<!-- Вікна FACEIT зроблено тут за його кодом: ті самі ролі, написи й порядок кнопок.
+     Відкрити через tests/mock_server.py: /tests/auto.html?case=match (також match2, invite, veto, veto2, connect) -->
+<style>
+  body { background: #0a0a0a; color: #eee; font: 14px Arial; min-height: 700px; }
+  [role=dialog] { width: 320px; margin: 200px auto; padding: 20px; background: #1f1f1f; } .rider { width: 280px; margin: 10px; padding: 12px; background: #222; }
+  .row { width: 300px; height: 40px; background: #1a1a1a; margin: 4px; }
+</style>
+<div id="page"></div>
+<pre id="out">не запущено</pre>
+<script src="/tests/chrome_stub.js"></script>
+<script>
+  // Відповіді FACEIT, які можна змінювати посеред тесту
+  const ME = "me-1";
+  const faceit = { active: [], checkedIn: false, invites: [], party: [], friends: [{ id: "f1", nickname: "Friend_1" }], down: false };
+  const asked = [];
+  window.fetch = async (url) => {
+    const path = String(url).replace(location.origin + "/api", "");
+    if (path === String(url)) return new Response("{}"); // звіт мок-серверу шлемо окремо
+    asked.push(path);
+    const json = (payload, status = 200) => new Response(JSON.stringify({ payload }), { status });
+    if (path === "/users/v1/sessions/me") return json({ id: ME });
+    if (faceit.down) return json({}, 404);
+    if (path.startsWith("/match/v1/matches/groupByState")) return json(Object.groupBy(faceit.active, (x) => x.state));
+    if (path.startsWith("/match/v2/match/")) return json({ checkIn: { checkedIn: faceit.checkedIn } });
+    if (path.startsWith("/lobby/v4/lobbies:searchByPendingMember")) return json(faceit.invites);
+    if (path.startsWith("/lobby/v4/lobbies:searchByMember")) return json(faceit.party);
+    if (path.startsWith("/friends/v1/users/")) {
+      const from = Number(new URL("http://x" + path).searchParams.get("cursor")) || 0;
+      return json({ friends: faceit.friends.slice(from, from + 100), next_cursor: faceit.friends.length > from + 100 ? String(from + 100) : undefined });
+    }
+    return json({}, 404);
+  };
+</script>
+<script src="/extension/src/links.js"></script>
+<script src="/extension/src/core.js"></script>
+<script src="/extension/src/metrics.js"></script>
+<script src="/extension/src/words.js"></script>
+<script src="/extension/src/settings.js"></script>
+<script src="/extension/src/api.js"></script>
+<script src="/extension/src/flags.js"></script>
+<script src="/extension/src/ui.js"></script>
+<script src="/extension/src/auto.js"></script>
+<script>
+  const name = new URLSearchParams(location.search).get("case") || "match";
+  const lines = []; let failed = 0;
+  const check = (what, v, info = "") => { if (!v) failed++; lines.push((v ? "ok    " : "FAIL  ") + what + (v ? "" : " -> " + info)); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const { h } = FCS.ui;
+  const page = document.getElementById("page");
+  const launched = [];
+  FCS.api.launch = (url) => launched.push(url);
+  const cards = () => [...(document.querySelector(".fcs-auto")?.shadowRoot.querySelectorAll(".card") || [])];
+  const cardText = () => cards().map((x) => x.textContent).join(" | ");
+  const press = (word) => cards().flatMap((x) => [...x.querySelectorAll("button")]).find((b) => b.textContent === word).click();
+  const use = (changes) => FCS.auto.update({ ...FCS.settings.DEFAULTS, language: "uk", autoDelay: 0.6, ...changes });
+  const button = (text, fn) => { const b = h("button", {}, h("span", {}, text)); b.onclick = fn; return b; };
+
+  // Вікно знайденого матчу. works: з якого натискання FACEIT приймає (0: ніколи).
+  let clicks = 0;
+  function found({ title = "Match ready", accept = "Accept", works = 1, extra = [] } = {}) {
+    clicks = 0;
+    const b = button(accept, () => {
+      clicks += 1;
+      if (clicks !== works) return;
+      faceit.checkedIn = true;
+      b.replaceWith("Waiting for other players…");
+    });
+    const el = h("div", { role: "dialog" }, h("h5", {}, title), h("p", {}, "Time left to accept"), h("div", {}, "0:28"), h("footer", {}, ...extra, b));
+    page.append(el);
+    faceit.checkedIn = false;
+    faceit.active = [{ id: "m1", state: "CHECK_IN" }];
+    return el;
+  }
+  const gone = async (el) => { el.remove(); faceit.active = []; await wait(3300); };
+
+  const CASES = {
+    async match() {
+      let el = found();
+      await wait(1200);
+      check("типово нічого не натискається і FACEIT не питаємо", clicks === 0 && !cards().length && !asked.some((x) => x.includes("groupByState")), clicks + asked.join());
+      use({ autoAccept: true });
+      await wait(450);
+      check("спершу відлік", clicks === 0 && /Матч знайдено/.test(cardText()) && cards()[0].querySelector("i"), cardText());
+      await wait(700);
+      check("після відліку прийнято", clicks === 1, clicks);
+      await wait(2600);
+      check("підтверджено за відповіддю FACEIT", /Матч прийнято/.test(cardText()) && clicks === 1, cardText());
+      await gone(el);
+
+      el = found({ accept: "Прийняти" });
+      await wait(450);
+      press("Скасувати");
+      await wait(1500);
+      check("скасування зупиняє прийняття", clicks === 0 && !cards().length, clicks + cardText());
+      el.append("0:20");
+      await wait(1000);
+      check("і відлік не починається знову", clicks === 0 && !cards().length, cardText());
+      await gone(el);
+
+      // Після скасування ключ мовчить пів хвилини, щоб інша вкладка не прийняла сама. Для наступного матчу це не заважає: його черга довша.
+      const now = Date.now;
+      Date.now = () => now() + 40000;
+      el = found({ title: "Матч найден", accept: "Принять", works: 2 });
+      await wait(1300);
+      check("наступний матч знову приймається", clicks === 1, clicks);
+      await wait(2700);
+      check("якщо натискання не спрацювало, є друга спроба", clicks === 2, clicks);
+      await wait(2700);
+      check("і тоді матч прийнято", /Матч прийнято/.test(cardText()), cardText());
+      await gone(el);
+
+      el = found();
+      await wait(450);
+      el.querySelector("button").click();
+      await wait(1500);
+      check("прийняв сам під час відліку: другого натискання немає", clicks === 1 && !cards().length, clicks + cardText());
+      await gone(el);
+
+      el = found();
+      await wait(450);
+      await chrome.storage.local.set({ autoCancel: { key: "match", t: Date.now() } });
+      await wait(1200);
+      check("скасування в іншій вкладці діє й тут", clicks === 0 && !cards().length, clicks);
+      el.remove();
+    },
+
+    async match2() {
+      use({ autoAccept: true });
+      let el = found({ works: 0 });
+      await wait(6500);
+      check("дві невдалі спроби: сигнал і червоне вікно", clicks === 2 && cards().some((x) => x.matches(".bad")) && /не прийнято/.test(cardText()) && document.title.startsWith("⚠"), clicks + cardText());
+      press("Закрити");
+      await gone(el);
+
+      const invite = h("div", { role: "dialog" }, h("h5", {}, "Invite to party"), h("p", {}, "Friend_1 invited you to join their party"), button("Decline"), button("Accept", () => (clicks += 1)));
+      clicks = 0;
+      page.append(invite);
+      await wait(1800);
+      check("запрошення в групу цей перемикач не приймає", clicks === 0 && !cards().length, clicks + cardText());
+      invite.remove();
+
+      faceit.active = [];
+      clicks = 0;
+      const rules = h("div", { role: "dialog" }, h("h5", {}, "New rules"), button("Accept", () => (clicks += 1)));
+      page.append(rules);
+      await wait(1800);
+      check("інше вікно з «Accept» не чіпаємо", clicks === 0 && !cards().length, clicks + cardText());
+      rules.remove();
+
+      el = found({ title: "Scrim is starting" });
+      await wait(2000);
+      check("незнайомий заголовок: приймаємо, бо FACEIT підтвердив матч", clicks === 1, clicks);
+      await wait(2500);
+      await gone(el);
+
+      el = found({ accept: "Go!" });
+      await wait(2600);
+      check("кнопку не впізнати: кличемо людину", clicks === 0 && cards().some((x) => x.matches(".bad")), clicks + cardText());
+      press("Закрити");
+      await gone(el);
+
+      faceit.down = true;
+      el = found();
+      await wait(4500);
+      check("FACEIT не відповідає: віримо сторінці", clicks === 1 && /Матч прийнято/.test(cardText()), clicks + cardText());
+    },
+
+    async invite() {
+      const lobby = (id, from, nickname) => ({ id, pending_players: [{ id: ME, invited_by_id: from }], current_players: [{ id: from, nickname }] });
+      const taken = [];
+      const rider = (nickname) => {
+        const el = h("div", { class: "rider" }, h("div", {}, h("h6", {}, `${nickname} запросив вас приєднатися до їхньої групи`)),
+          h("div", {}, h("div", {}, button("Прийняти запрошення", () => (taken.push(nickname), el.remove()))), h("div", {}, button("Відхилити", () => el.remove()))));
+        page.append(el);
+        return el;
+      };
+      const both = () => { faceit.invites = [lobby("l1", "f1", "Friend_1"), lobby("l2", "x9", "Friend_12")]; return [rider("Friend_12"), rider("Friend_1")]; };
+      const reset = async (...els) => { els.flat().forEach((x) => x.remove()); taken.length = 0; await wait(500); };
+
+      let els = both();
+      use({ autoAccept: true });
+      await wait(1500);
+      check("типово запрошення лишаються тобі", !taken.length && !cards().length, taken.join() + cardText());
+      await reset(els);
+
+      use({ autoInvite: "friends" });
+      els = both();
+      await wait(700);
+      check("відлік каже, хто кличе", /^Friend_1 кличе/.test(cards()[0]?.textContent) && cards().length === 1, cardText());
+      await wait(900);
+      check("лише від друзів: чуже запрошення не чіпаємо", taken.join() === "Friend_1", taken.join());
+      await reset(els);
+
+      use({ autoInvite: "all" });
+      els = both();
+      await wait(1700);
+      check("від усіх: прийнято обидва", taken.sort().join() === "Friend_1,Friend_12", taken.join());
+      await reset(els);
+
+      faceit.active = [{ id: "m1", state: "ONGOING" }];
+      els = both();
+      await wait(1700);
+      check("під час матчу запрошення не приймаємо", !taken.length && !cards().length, taken.join());
+      faceit.active = [];
+      await reset(els);
+
+      faceit.party = [{ id: "l0", current_players: [{ id: ME }, { id: "f2" }] }];
+      els = both();
+      await wait(1700);
+      check("з іншої групи не виходимо", !taken.length, taken.join());
+      faceit.party = [{ id: "l0", current_players: [{ id: ME }] }];
+      await reset(els);
+      els = both();
+      await wait(1700);
+      check("порожня власна група не заважає", taken.length === 2, taken.join());
+      await reset(els);
+
+      use({ autoInvite: "friends" });
+      faceit.friends = [...Array.from({ length: 140 }, (_, i) => ({ id: "z" + i })), { id: "f1" }];
+      els = both();
+      await wait(1800);
+      check("друга знайдено й на другій сторінці списку", taken.join() === "Friend_1", taken.join());
+      await reset(els);
+
+      els = both();
+      await wait(700);
+      press("Скасувати");
+      els[0].append(" ");
+      await wait(1500);
+      check("скасоване запрошення не приймається", !taken.length && !cards().length, taken.join() + cardText());
+      await reset(els);
+
+      Date.now = ((now) => () => now() + 40000)(Date.now);
+      faceit.invites = [lobby("l1", "f1", "Friend_1")];
+      const dialog = h("div", { role: "dialog" }, h("h5", {}, "Invite to ", h("strong", {}, "party")), h("p", {}, "Friend_1 invited you to join their party"), button("Decline"), button("Accept", () => (taken.push("dialog"), dialog.remove())));
+      page.append(dialog);
+      await wait(1700);
+      check("запрошення у великому вікні теж приймається", taken.join() === "dialog", taken.join());
+      await reset();
+
+      faceit.down = true;
+      els = both();
+      await wait(1700);
+      check("якщо FACEIT не каже, хто це, не приймаємо", !taken.length, taken.join());
+    },
+
+    async veto() {
+      const votes = [];
+      const MAPS = ["Mirage", "Dust2", "Nuke", "Ancient", "Inferno"];
+      const rows = (names, { word = "Заборонити", works = true, bo = 1 } = {}) => {
+        page.replaceChildren(...names.map((x) => {
+          const b = button(word, () => { votes.push(x); if (works) page.querySelectorAll("button").forEach((y) => y.remove()); });
+          return h("div", { class: "row", "data-testid": "matchPreference" }, h("i"), h("span", {}, x), b);
+        }));
+        votes.length = 0;
+      };
+      const room = (changes) => FCS.auto.room({ id: "r1", mine: "faction1", status: "VOTING", server: null, pool: MAPS.map((x) => ({ id: "de_" + x.toLowerCase(), name: x })), win: (m) => ({ de_mirage: 0.55, de_dust2: 0.44, de_nuke: 0.38, de_ancient: 0.61, de_inferno: 0.5 })[m] ?? null, ...changes });
+      const order = ["Inferno", "Dust2", "Nuke", "Ancient", "Mirage"];
+
+      rows(MAPS);
+      use({ autoAccept: true, mapOrder: order });
+      room();
+      await wait(1500);
+      check("без перемикача не банимо", !votes.length && !cards().length, votes.join());
+
+      use({ autoMaps: "list", mapOrder: order });
+      await wait(450);
+      check("відлік називає карту і причину", /Баню Inferno/.test(cardText()) && /За твоїм списком/.test(cardText()), cardText());
+      await wait(800);
+      check("перша зі списку", votes.join() === "Inferno", votes.join());
+      await wait(2600);
+      check("після голосу все тихо", votes.length === 1 && !cards().length, votes.join() + cardText());
+      rows(["Mirage", "Nuke", "Ancient"]);
+      await wait(1300);
+      check("наступна черга: перша з тих, що лишилися", votes.join() === "Nuke", votes.join());
+      await wait(2600);
+
+      use({ autoMaps: "chance", mapOrder: order });
+      rows(["Mirage", "Dust2", "Ancient", "Inferno"], { word: "Ban" });
+      await wait(450);
+      check("за шансом: найслабша карта з наявних", /Баню Dust2/.test(cardText()) && /44%/.test(cardText()), cardText());
+      page.querySelector("button").click();
+      await wait(1200);
+      check("проголосував сам: другого голосу немає", votes.join() === "Mirage" && !cards().length, votes.join() + cardText());
+
+      rows(["Mirage", "Dust2", "Ancient"], { word: "Pick" });
+      await wait(450);
+      check("вибір карти в серії: найсильніша", /Вибираю Ancient/.test(cardText()), cardText());
+      press("Скасувати");
+      rows(["Mirage", "Dust2"]);
+      await wait(1300);
+      check("після скасування до кінця матчу банить людина", !votes.length && !cards().length, votes.join());
+      room({ id: "r2" });
+      await wait(1300);
+      check("у наступному матчі автовето знову працює", votes.join() === "Dust2", votes.join());
+      await wait(2600);
+
+      room({ id: "r3", mine: null });
+      rows(["Mirage", "Dust2"]);
+      await wait(1300);
+      check("у чужому матчі нічого не робимо", !votes.length, votes.join());
+    },
+
+    async veto2() {
+      const votes = [];
+      const rows = (names, { word = "Ban", works = true } = {}) => {
+        votes.length = 0;
+        page.replaceChildren(...names.map((x) => h("div", { class: "row", "data-testid": "matchPreference" }, h("span", {}, x),
+          button(word, () => { votes.push(x); if (works) page.querySelectorAll("button").forEach((y) => y.remove()); }))));
+      };
+      let n = 0;
+      const room = (changes) => FCS.auto.room({ id: "s" + (n += 1), mine: "faction2", status: "VOTING", server: null, pool: [{ id: "de_nuke", name: "Nuke" }, { id: "de_mirage", name: "Mirage" }], win: () => null, ...changes });
+
+      use({ autoServers: true, serverOrder: ["Turkey", "Germany", "HongKong"] });
+      rows(["Germany", "Türkiye", "France"]);
+      room();
+      await wait(1300);
+      check("сервер зі списку, навіть якщо його названо інакше", votes.join() === "Türkiye", votes.join());
+      await wait(2600);
+      rows(["France", "Sweden"]);
+      await wait(1300);
+      check("серверів не зі списку не чіпаємо", !votes.length && !cards().length, votes.join());
+      rows(["Hong Kong", "Germany", "Sweden"], { word: "Pick" });
+      await wait(1300);
+      check("вибір: єдиний сервер поза списком", votes.join() === "Sweden", votes.join());
+      await wait(2600);
+      rows(["Nuke", "Mirage"]);
+      await wait(1300);
+      check("карти цей перемикач не банить", !votes.length, votes.join());
+
+      use({ autoMaps: "chance", mapOrder: ["Mirage", "Nuke"] });
+      room();
+      rows(["Nuke", "Mirage"]);
+      await wait(3000);
+      check("поки шанси рахуються, чекаємо", !votes.length && !cards().length, votes.join() + cardText());
+      await wait(7500);
+      check("не дочекалися: банимо за списком", votes.join() === "Mirage", votes.join());
+      await wait(2600);
+
+      use({ autoMaps: "list", mapOrder: ["Mirage", "Nuke"] });
+      room();
+      rows(["Nuke", "Mirage"], { works: false });
+      await wait(6700);
+      check("голос не зараховано: дві спроби й сигнал", votes.join() === "Mirage,Mirage" && cards().some((x) => x.matches(".bad")), votes.join() + cardText());
+    },
+
+    async connect() {
+      let n = 0;
+      const ready = (changes) => { const x = { id: "c" + (n += 1), mine: "faction1", status: "READY", server: "10.0.0.7:27015", pool: [], win: () => null, ...changes }; FCS.auto.room(x); return x; };
+      ready();
+      await wait(800);
+      check("типово не підключаємося", !cards().length && !launched.length);
+      use({ autoConnect: true });
+      ready({ status: "VOTING" }); await wait(500);
+      ready({ server: null }); await wait(500);
+      ready({ mine: null }); await wait(500);
+      check("лише свій матч і лише коли є сервер", !cards().length && !launched.length, cardText());
+      const mine = ready();
+      await wait(500);
+      check("є відлік", /Сервер готовий/.test(cardText()) && !launched.length, cardText());
+      FCS.auto.room(null);
+      await wait(10200);
+      check("підключає, навіть якщо кімнату закрито", launched.join() === "faceitac://connect/10.0.0.7:27015", launched.join());
+      FCS.auto.room(mine);
+      use({ autoConnect: true });
+      await wait(900);
+      check("удруге в той самий матч не підключає", launched.length === 1 && !cards().length, cardText());
+      ready({ server: "10.0.0.8:27020" });
+      await wait(500);
+      press("Підключитися");
+      await wait(200);
+      check("кнопка підключає одразу", launched.at(-1) === "faceitac://connect/10.0.0.8:27020" && !cards().length, launched.join());
+      const last = ready();
+      await wait(500);
+      press("Скасувати");
+      await wait(300);
+      use({ autoConnect: true });
+      FCS.auto.room(last);
+      await wait(900);
+      check("скасування діє до кінця матчу", launched.length === 2 && !cards().length, launched.join());
+      const box = document.querySelector(".fcs-auto");
+      check("порожнє вікно прибрано зі сторінки", !box, box?.outerHTML);
+    },
+  };
+
+  addEventListener("error", (e) => { failed++; lines.push("FAIL  " + e.message + " " + e.filename + ":" + e.lineno); });
+  addEventListener("unhandledrejection", (e) => { failed++; lines.push("FAIL  " + (e.reason?.stack || e.reason)); });
+  (async () => {
+    FCS.auto.start({ ...FCS.settings.DEFAULTS, language: "uk", autoDelay: 0.6 }, () => {});
+    await CASES[name]().catch((e) => { failed++; lines.push("FAIL  " + e.stack); });
+    lines.push(failed ? "FAILED: " + failed : "ALL PASSED");
+    document.getElementById("out").textContent = lines.join("\n");
+  })();
+</script>

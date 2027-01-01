@@ -6,6 +6,7 @@
 <script src="../extension/src/links.js"></script>
 <script src="../extension/src/core.js"></script>
 <script src="../extension/src/metrics.js"></script>
+<script src="../extension/src/words.js"></script>
 <script src="../extension/src/settings.js"></script>
 <script src="../extension/src/api.js"></script>
 <script type="module">
@@ -138,7 +139,7 @@
     near(f.adr, 62.5);
   });
 
-  const plain = { matches: 50, kd: 1, adr: 75, sniperRate: 0.02, entryRate: 0.2, flashesPerRound: 0.2, utilityDamage: 3, clutch1v1: 0.36, clutch1v1Count: 60 };
+  const plain = { matches: 50, kd: 1, adr: 75, sniperRate: 0.02, entryRate: 0.2, flashesPerRound: 0.2, utilityDamage: 3, clutch1v1: 0.36, clutch1v1Count: 60, clutch1v2: 0.2 };
   test("rolesOf: кожна роль за своєю ознакою", () => {
     const only = (x) => C.rolesOf({ ...plain, ...x });
     eq(only({}), ["rifler"]);
@@ -148,6 +149,7 @@
     eq(only({ flashesPerRound: 0.5 }), ["support"]);
     eq(only({ utilityDamage: 6 }), ["support"]);
     eq(only({ entryRate: 0.14, clutch1v1: 0.45 }), ["lurker"]);
+    eq(only({ clutch1v1: 0.46, clutch1v2: 0.27 }), ["clutcher"]);
   });
   test("rolesOf: байтер це мало перших дуелей, K/D від 1 і від'ємний swing", () => {
     const passive = { ...plain, entryRate: 0.14, clutch1v1: 0.45 };
@@ -161,6 +163,43 @@
     eq(C.rolesFor({ overall: passive, maps: {} }, "de_nuke", recent).roles, ["baiter"]);
   });
   test("rolesOf: люркер лише за 30+ ситуацій 1v1", () => eq(C.rolesOf({ ...plain, entryRate: 0.14, clutch1v1: 0.45, clutch1v1Count: 29 }), ["rifler"]));
+  test("rolesOf: клатчер має бути добрий і в 1v1, і в 1v2, за 50+ ситуацій", () => {
+    eq(C.rolesOf({ ...plain, clutch1v1: 0.46, clutch1v2: 0.19 }), ["rifler"]);
+    eq(C.rolesOf({ ...plain, clutch1v1: 0.39, clutch1v2: 0.22 }), ["rifler"]);
+    eq(C.rolesOf({ ...plain, clutch1v1: 0.5, clutch1v2: null }), ["rifler"]);
+    eq(C.rolesOf({ ...plain, clutch1v1: 0.6, clutch1v2: 0.4, clutch1v1Count: 49 }), ["rifler"]);
+  });
+  test("ролі: у кожної є назва й пояснення обома мовами", () => {
+    for (const { roles, why } of Object.values(FCS.TEXT)) eq(Object.keys(why).sort(), Object.keys(roles).sort());
+  });
+  test("together: разом, проти, без поточного матчу", () => {
+    const row = (matchId, team, win = false) => ({ matchId, team, win });
+    const mine = [row("a", "t1", true), row("b", "t1"), row("c", "t1", true), row("now", "t1"), row("e", null)];
+    eq(C.together(mine, [row("a", "t1"), row("b", "t2"), row("c", "t2"), row("now", "t1"), row("e", null), row("z", "t1")], "now"), { mates: { matches: 1, wins: 1 }, rivals: { matches: 2, wins: 1 } });
+    eq([C.together(mine, [row("now", "t1")], "now"), C.together(null, mine, "x"), C.together(mine, null, "x")], [null, null, null]);
+  });
+  test("vetoChoice: бан і вибір", () => {
+    const order = ["Nuke", "Dust2", "Mirage"];
+    eq([C.vetoChoice(["Mirage", "Dust2"], order), C.vetoChoice(["Train"], order), C.vetoChoice([], order)], ["Dust2", null, null]);
+    eq([C.vetoChoice(["Nuke", "Mirage"], order, true), C.vetoChoice(["Nuke", "Train"], order, true), C.vetoChoice(["Ancient", "Train"], order, true)], ["Mirage", "Train", null]);
+  });
+  test("налаштування: автоматизація типово вимкнена, чужі значення відкинуто", () => {
+    const { clean, DEFAULTS, automated, MAPS } = FCS.settings;
+    eq([automated(DEFAULTS), automated(clean({})), automated(clean({ autoAccept: true })), automated(clean({ autoInvite: "all" }))], [false, false, true, true]);
+    const s = clean({ autoInvite: "everyone", autoMaps: 1, autoDelay: 0, mapOrder: ["Nuke", "Vertigo", "Nuke", 5, "<b>"], serverOrder: "Germany", autoAccept: "yes" });
+    eq([s.autoInvite, s.autoMaps, s.autoDelay, s.serverOrder, s.autoAccept], ["off", "off", 3, [], false]);
+    eq(s.mapOrder, ["Nuke", "Vertigo", ...MAPS.filter((x) => x !== "Nuke")]);
+    eq(clean({ mapOrder: null, serverOrder: null }).mapOrder, MAPS);
+  });
+  test("сервери: назва зі сторінки й назва для користувача", () => {
+    const { serverId, serverName } = FCS.settings;
+    eq(["Germany-1", "Türkiye", "Turkey", "Hong Kong", "New York", "UK", "Novosibirsk"].map(serverId), ["Germany", "Turkey", "Turkey", "HongKong", "NewYork", "UK", "Novosibirsk"]);
+    eq([serverName("Germany", "uk"), serverName("NewYork", "uk"), serverName("Novosibirsk", "uk")], ["Німеччина", "New York", "Novosibirsk"]);
+  });
+  test("parseMatch: адреса сервера лише звичайна", () => {
+    const of = (server) => FCS.api.parseMatch({ payload: { teams: { faction1: {}, faction2: {} }, clientCustom: { server } } }).server;
+    eq([of({ ip: "1.2.3.4", port: 27015 }), of({ ip: "1.2.3.4", port: "27015" }), of(undefined), of({ ip: "1.2.3.4/x?y", port: 1 }), of({ ip: "1.2.3.4", port: "27015;quit" })], ["1.2.3.4:27015", "1.2.3.4:27015", null, null, null]);
+  });
   test("rolesOf: не більше двох ролей, сильніша перша", () =>
     eq(C.rolesOf({ ...plain, sniperRate: 0.4, entryRate: 0.27, flashesPerRound: 0.46 }), ["sniper", "opener"]));
   test("rolesOf: порожні поля не ламають", () =>
